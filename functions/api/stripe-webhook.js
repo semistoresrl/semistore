@@ -8,6 +8,7 @@ import { dbc, aggiungiPunti, email as inviaEmail, cornice, bottone, linkAccesso 
 import { dbb, crea as creaBuono, conferma as confermaBuoni, ripristina as ripristinaBuoni, annullaRimborsato } from '../_lib/buoni.js';
 import { calcolaPunti } from '../../src/lib/punti.js';
 import { SITO } from '../../src/data/sito.js';
+import { sitoInApp } from '../_lib/marketplace/sito.js';
 
 const enc = new TextEncoder();
 async function verifica(segreto, corpo, header) {
@@ -51,6 +52,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
     if (slug) await movimento(env, `st:${sid}:${slug}`, 'sito', slug, -Number(li.quantity || 1));
   }
   try { await registraOrdine(env, ev.data.object, righe); } catch (e) { console.error('ordine', e); }
+  try { await sitoInApp(env, ev.data.object, righe); } catch (e) { console.error('ordine in app', e); } // anche in "Ordini online" dell'app
   if (ev.data.object.metadata?.mk === '1' && SITO.pixelMeta && env.META_CAPI_TOKEN) waitUntil(acquistoMeta(env, ev.data.object, righe, new URL(request.url).origin).catch((e) => console.error('meta capi', e)));
   if (configurato(env)) waitUntil(sincronizza(env, new URL(request.url).origin, { limite: 30 }).catch(() => {}));
   return new Response('ok');

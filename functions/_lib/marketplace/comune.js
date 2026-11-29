@@ -111,9 +111,9 @@ export async function ordineMpInApp(env, x) {
     const diff = eur((Number(x.totale) || sub) - sub - (Number(x.spedizione) || 0));
     g = { canale: x.canale, canaleNome: x.canaleNome, rif: String(x.rif), num: await prossimoNumero(d, x.at || now), at: x.at || now,
       stato: x.stato || 'Confermato', cliente: x.cliente || 'Cliente ' + (x.canaleNome || x.canale), tel: x.tel || '', email: x.email || '',
-      ind: x.ind || '', cap: x.cap || '', citta: x.citta || '', prov: x.prov || '', paese: x.paese || 'IT', consegna: 'spedizione',
+      ind: x.ind || '', cap: x.cap || '', citta: x.citta || '', prov: x.prov || '', paese: x.paese || 'IT', consegna: x.consegna || 'spedizione',
       righe: x.righe || [], spedizione: eur(x.spedizione), sconto: diff < 0 ? -diff : 0, pagato: true, pagatoAt: x.at || now, metodo: x.metodo || x.canaleNome,
-      note: `Ordine ${x.canaleNome || x.canale} ${x.rif} (importato in automatico).`, scaricato: false,
+      note: x.nota || `Ordine ${x.canaleNome || x.canale} ${x.rif} (importato in automatico).`, scaricato: false, ...(x.extra || {}),
       storico: [{ at: x.at || now, stato: x.stato || 'Confermato', by: null, da: x.canaleNome || x.canale }], mp: x.mp || {} };
   } else {
     g = { ...prima, mp: { ...(prima.mp || {}), ...(x.mp || {}) } };
@@ -129,7 +129,7 @@ export async function ordineMpInApp(env, x) {
   }
   if (x.tracking && !g.tracking) g.tracking = x.tracking;
   // giacenze ufficiali del sito (quelle che vanno su sito e TikTok): la vendita sul marketplace le scala subito, una volta sola
-  await giacenzeUfficiali(env, g, docId).catch((e) => console.log('giacenze', docId, e.message));
+  if (!x.noGiacenze) await giacenzeUfficiali(env, g, docId).catch((e) => console.log('giacenze', docId, e.message));
   // magazzino dell'app: rientro se annullato dopo lo scarico
   if (g.stato === 'Annullato' && g.scaricato) {
     for (const r of g.righe || []) if ((Number(r.qty) || 0) > 0) await muovi(d, r.codice, +Number(r.qty), 'ordine annullato', g.num, x.canaleNome || x.canale);

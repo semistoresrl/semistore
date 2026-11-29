@@ -6544,9 +6544,9 @@ function stampaDistinta(){
 /* ---------- import ordini dei marketplace (all'apertura di Ordini online, ogni 10 minuti) ---------- */
 async function spImporta(forza){
   if(!SUL_SITO||(!forza&&Date.now()-SP.imp<10*6e4)) return; SP.imp=Date.now();
-  await spCarica(); const da=(SP.cfg?.canali||[]).filter(c=>c.importa&&c.stato?.ok); if(!da.length&&!forza) return;
+  await spCarica(); // si chiama sempre: recupera anche gli ordini pagati sul sito che non fossero entrati nell'app
   try{ const r=await spApi({azione:"importa"}); const nuovi=Object.values(r.esito||{}).reduce((a,e)=>a+(e.nuovi||0),0), err=Object.entries(r.esito||{}).filter(([,e])=>e.errore);
-    if(nuovi) toast(`${nuovi} ${nuovi===1?"nuovo ordine":"nuovi ordini"} dai marketplace`); else if(forza) toast("Marketplace aggiornati: nessun ordine nuovo");
+    if(nuovi) toast(`${nuovi} ${nuovi===1?"nuovo ordine":"nuovi ordini"} dal sito e dai marketplace`); else if(forza) toast("Marketplace aggiornati: nessun ordine nuovo");
     if(err.length&&forza) toast(err.map(([k,e])=>(CANALI[k]||k)+": "+e.errore).join(" · "));
   }catch(e){ if(forza) toast(e.message); }
 }

@@ -15,6 +15,7 @@ import { canali, adattatore, slug, RISERVATI } from '../_lib/marketplace/index.j
 import { conti, salvaConti, maschera, unisciConto, leggiOrdine, segnaEvaso, segnaSpediti, ordineMpInApp, salvaFile, leggiFile, b64 } from '../_lib/marketplace/comune.js';
 import { metodi, mittenti, nomeCorriere } from '../_lib/marketplace/corriere.js';
 import { getImp, setImp } from '../_lib/db.js';
+import { ordiniSitoMancanti } from '../_lib/marketplace/sito.js';
 
 const IMP = { formato: 'A6', pesoKg: 2, consegnaTikTok: 'PICKUP' };
 
@@ -100,6 +101,7 @@ export async function onRequestPost({ request, env }) {
         } catch (er) { e.errore = er.message; }
         esito[k.id] = e;
       }
+      try { esito.sito = await ordiniSitoMancanti(env, Math.min(dal, Date.now() - 30 * 864e5)); } catch (er) { esito.sito = { errore: er.message }; }
       await setImp(env, 'mp_import', { at: Date.now(), esito });
       return json({ ok: true, esito });
     }
