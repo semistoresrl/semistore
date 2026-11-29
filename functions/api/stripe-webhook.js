@@ -1,7 +1,7 @@
 // Webhook Stripe (Dashboard → Sviluppatori → Webhook → evento checkout.session.completed):
 // https://semistore.it/api/stripe-webhook — scala la giacenza dei prodotti venduti sul sito e aggiorna TikTok.
 // Variabile: STRIPE_WEBHOOK_SECRET (whsec_...).
-import { movimento } from '../_lib/db.js';
+import { movimento, db } from '../_lib/db.js';
 import { configurato } from '../_lib/tiktok.js';
 import { sincronizza } from '../_lib/sincronizza.js';
 import { dbc, aggiungiPunti, email as inviaEmail, cornice, bottone, linkAccesso } from '../_lib/clienti.js';
@@ -47,12 +47,18 @@ export async function onRequestPost({ request, env, waitUntil }) {
   const r = await fetch(`https://api.stripe.com/v1/checkout/sessions/${sid}/line_items?limit=100&expand[]=data.price.product`, { headers: { authorization: `Bearer ${env.STRIPE_SECRET_KEY}` } });
   if (!r.ok) return new Response('stripe non raggiungibile', { status: 502 }); // Stripe riprova da solo
   const righe = (await r.json()).data || [];
+  // quantità a magazzino prima della vendita: serve all'app per dire se l'ordine è già confermato o da confermare
+  const prima = {};
+  try {
+    const sl = righe.map((li) => li.price?.product?.metadata?.slug).filter(Boolean);
+    if (sl.length) for (const x of ((await (await db(env)).prepare(`SELECT slug, qty FROM giacenze WHERE slug IN (${sl.map(() => '?').join(',')})`).bind(...sl).all()).results || [])) prima[x.slug] = Number(x.qty) || 0;
+  } catch (e) { console.error('giacenze prima', e); }
   for (const li of righe) {
     const slug = li.price?.product?.metadata?.slug;
     if (slug) await movimento(env, `st:${sid}:${slug}`, 'sito', slug, -Number(li.quantity || 1));
   }
   try { await registraOrdine(env, ev.data.object, righe); } catch (e) { console.error('ordine', e); }
-  try { await sitoInApp(env, ev.data.object, righe); } catch (e) { console.error('ordine in app', e); } // anche in "Ordini online" dell'app
+  try { await sitoInApp(env, ev.data.object, righe, prima); } catch (e) { console.error('ordine in app', e); } // anche in "Ordini online" dell'app
   if (ev.data.object.metadata?.mk === '1' && SITO.pixelMeta && env.META_CAPI_TOKEN) waitUntil(acquistoMeta(env, ev.data.object, righe, new URL(request.url).origin).catch((e) => console.error('meta capi', e)));
   if (configurato(env)) waitUntil(sincronizza(env, new URL(request.url).origin, { limite: 30 }).catch(() => {}));
   return new Response('ok');

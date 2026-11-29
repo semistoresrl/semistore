@@ -9,21 +9,28 @@ import { dbc } from '../clienti.js';
 const cent = (c) => Math.round(Number(c) || 0) / 100;
 
 // s = sessione Checkout di Stripe, righe = line_items con price.product espanso
-export async function sitoInApp(env, s, righe) {
+// prima = { slug: quantità disponibile prima della vendita } (dal webhook); senza, conta solo se l'articolo è tra quelli a magazzino
+export async function sitoInApp(env, s, righe, prima = null) {
   const md = s.metadata || {};
   const cd = s.customer_details || {};
   const a = s.shipping_details?.address || cd.address || {};
   const slugs = righe.map((li) => li.price?.product?.metadata?.slug).filter(Boolean);
   const cod = new Map();
   if (slugs.length) {
-    const r = await (await db(env)).prepare(`SELECT slug, codice FROM giacenze WHERE slug IN (${slugs.map(() => '?').join(',')})`).bind(...slugs).all();
+    const r = await (await db(env)).prepare(`SELECT slug, codice, qty FROM giacenze WHERE slug IN (${slugs.map(() => '?').join(',')})`).bind(...slugs).all();
     for (const x of r.results || []) cod.set(x.slug, x.codice);
   }
+  // merce disponibile? sì solo se ogni articolo era a magazzino in quantità sufficiente; altrimenti l'ordine va confermato a mano
+  const disponibile = righe.length > 0 && righe.every((li) => {
+    const slug = li.price?.product?.metadata?.slug; const q = Number(li.quantity) || 1;
+    if (!slug || !cod.has(slug)) return false;
+    return prima ? Number(prima[slug] || 0) >= q : true;
+  });
   const ritiro = /RITIRO/i.test(md.consegna || '');
   const fattura = md.fattura === 'SI';
   const codice = s.id.slice(-8).toUpperCase();
   const x = {
-    canale: 'sito', canaleNome: 'Sito', rif: s.payment_intent || s.id, at: (Number(s.created) || 0) * 1000 || Date.now(), stato: 'Confermato',
+    canale: 'sito', canaleNome: 'Sito', rif: s.payment_intent || s.id, at: (Number(s.created) || 0) * 1000 || Date.now(), stato: disponibile ? 'Confermato' : 'Da confermare',
     cliente: (fattura && md.ragione_sociale) || cd.name || 'Cliente sito', tel: cd.phone || '', email: String(cd.email || s.customer_email || '').toLowerCase(),
     ind: [a.line1, a.line2].filter(Boolean).join(' '), cap: a.postal_code || '', citta: a.city || '', prov: a.state || '', paese: a.country || 'IT',
     righe: righe.map((li) => {
@@ -34,7 +41,7 @@ export async function sitoInApp(env, s, righe) {
     }),
     totale: cent(s.amount_total), spedizione: cent(s.total_details?.amount_shipping), metodo: md.pagato_con_buono_regalo ? 'Carta + buono regalo' : 'Carta (Stripe)',
     consegna: ritiro ? 'ritiro' : 'spedizione', noGiacenze: true,
-    nota: [`Ordine dal sito ${codice} (pagato con Stripe).`,
+    nota: [`Ordine dal sito ${codice} (pagato con Stripe).`, disponibile ? '' : 'MERCE NON A MAGAZZINO (o non abbastanza): da confermare con il cliente dopo aver verificato la disponibilità con DEWALT.',
       fattura ? `FATTURA ELETTRONICA DA EMETTERE: ${md.ragione_sociale || ''}, P.IVA ${md.piva || ''}, SDI ${md.sdi || ''}${md.pec ? ', PEC ' + md.pec : ''}, sede ${md.sede || ''}.` : 'Cliente privato: niente fattura.',
       md.codice_sconto ? `Codice sconto gioco ${md.codice_sconto} (−${md.sconto_gioco} €).` : '',
       md.sconto_buono_punti ? `Buono punti −${md.sconto_buono_punti} €.` : '',
