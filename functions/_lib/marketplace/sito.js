@@ -29,7 +29,8 @@ export async function sitoInApp(env, s, righe) {
     righe: righe.map((li) => {
       const slug = li.price?.product?.metadata?.slug;
       const q = Number(li.quantity) || 1;
-      return { codice: cod.get(slug) || slug || '', descr: String(li.description || '').slice(0, 160), qty: q, prezzo: cent(li.amount_total / q) };
+      const dalNome = (String(li.price?.product?.description || '').match(/Codice\s+(\S+)/) || [])[1];
+      return { codice: li.price?.product?.metadata?.codice || cod.get(slug) || dalNome || slug || '', descr: String(li.description || '').slice(0, 160), qty: q, prezzo: cent(li.amount_total / q) };
     }),
     totale: cent(s.amount_total), spedizione: cent(s.total_details?.amount_shipping), metodo: md.pagato_con_buono_regalo ? 'Carta + buono regalo' : 'Carta (Stripe)',
     consegna: ritiro ? 'ritiro' : 'spedizione', noGiacenze: true,

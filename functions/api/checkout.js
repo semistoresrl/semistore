@@ -144,6 +144,7 @@ export async function onRequestPost({ request, env }) {
     f.set(`line_items[${k}][price_data][product_data][name]`, `${p.marca} ${p.nome}`.slice(0, 250));
     if (p.modello) f.set(`line_items[${k}][price_data][product_data][description]`, `Codice ${p.modello}`);
     f.set(`line_items[${k}][price_data][product_data][metadata][slug]`, p.slug);
+    if (p.codice || p.modello) f.set(`line_items[${k}][price_data][product_data][metadata][codice]`, String(p.codice || p.modello)); // per l'ordine nell'app
   });
   if (ritiro) {
     f.set('shipping_options[0][shipping_rate_data][type]', 'fixed_amount');
