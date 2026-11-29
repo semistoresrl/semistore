@@ -73,7 +73,10 @@ export async function onRequestPost({ request, env }) {
           const trk = String(b.tracking || '').trim(); if (!trk) return json({ error: 'scrivi il numero di tracking' }, 400);
           opz.etichetta = { indirizzo: true }; opz.tracking = trk; opz.corriere = String(b.corriere || '').trim();
         }
-        const r = await a.evadi(env, o, opz);
+        // consegna fatta da noi (solo ordini del sito e diretti, clienti vicini): niente corriere né etichetta comprata,
+        // si stampa l'etichetta indirizzo come foglio di consegna; l'ordine va a «Pronto» e scala il magazzino come gli altri
+        const diretta = b.azione === 'evadi' && opz.diretta && ['sito', 'whatsapp', 'telefono', 'banco'].includes(o.canale || 'sito');
+        const r = diretta ? { indirizzo: true, corriere: 'Consegna diretta SE.M.I.', nota: 'Consegna diretta: la portiamo noi', evaso: { diretta: true } } : await a.evadi(env, o, opz);
         const pdfs = r.pdfs || (r.pdf ? [r.pdf] : []);
         if (pdfs.length) await salvaPdf(env, o.id, pdfs, chi);
         const patch = { tracking: r.tracking || o.tracking, corriere: r.corriere || o.corriere, trackUrl: r.trackUrl || o.trackUrl,

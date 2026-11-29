@@ -484,7 +484,7 @@ details.stats>summary .i{color:var(--yd)}
 .cb-ebay{background:#fdecea;color:#b3261e}.cb-amazon{background:#ffe9c7;color:#7a4300}.cb-leroymerlin{background:#e3f4e1;color:#1e6b14}.cb-manomano{background:#e2f3f5;color:#0b5c66}
 .evr{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;margin-top:8px;cursor:pointer}
 .evr.pb{background:#fff8ec;border-color:#f1c27d}.evr input[type=checkbox]{width:24px;height:24px;flex:none;accent-color:#15171a}
-.evm{flex:1;min-width:0}.evd{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.evp{display:flex;gap:6px;flex:none}.evp input{width:66px}
+.evm{flex:1;min-width:0}.evd{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.evp{display:flex;gap:6px;flex:none}.evdir{flex:none;max-width:170px}.evp input{width:66px}
 .evs{flex:none;max-width:44%;font-size:13px;font-weight:700;text-align:right}.evs .ok{color:var(--ok)}.evs .i{width:14px;height:14px;vertical-align:-2px}
 .spin{display:inline-block;width:18px;height:18px;border:3px solid #ddd;border-top-color:#15171a;border-radius:50%;animation:spg .8s linear infinite}@keyframes spg{to{transform:rotate(360deg)}}
 .btn.big{min-height:48px;font-size:16px;padding:0 20px}
@@ -6351,7 +6351,11 @@ const spMarket=o=>!SP_NOSTRI.includes(o.canale||"sito");
 const spSpedibile=o=>(o.consegna==="spedizione"||spMarket(o))&&o.canale!=="banco";
 const daSpedire=()=>S.ordiniWeb.filter(o=>spSpedibile(o)&&o.stato==="Confermato"&&!o.evaso?.at).sort((a,b)=>(a.spedireEntro||a.at||0)-(b.spedireEntro||b.at||0));
 const spDaConfermare=()=>S.ordiniWeb.filter(o=>o.evaso?.daConfermare&&!["Annullato","Consegnato"].includes(o.stato));
-const spPronti=()=>S.ordiniWeb.filter(o=>o.stato==="Pronto"&&o.evaso?.at&&spSpedibile(o));
+const spPronti=()=>S.ordiniWeb.filter(o=>o.stato==="Pronto"&&o.evaso?.at&&!o.evaso?.diretta&&spSpedibile(o));
+// consegna fatta da noi: solo ordini del sito/diretti; proposta in automatico per Napoli e Caserta (province vicine)
+const PROV_VICINE=["NA","CE"];
+const spDirettaOk=o=>["sito","whatsapp","telefono","banco"].includes(o.canale||"sito")&&o.consegna!=="ritiro";
+const spVicino=o=>PROV_VICINE.includes(String(o.prov||"").trim().toUpperCase());
 // cosa manca per evadere un ordine (avviso nella lista, prima di premere)
 function spProblema(o){
   const c=spCanale(o.canale);
@@ -6422,7 +6426,8 @@ async function openEvadi(soli){
   const cfg=SP.cfg||{}; const imp=cfg.impostazioni||{};
   const lista=soli||daSpedire();
   const sel=new Set(lista.filter(o=>!spProblema(o)).map(o=>o.id));
-  const peso={}, colli={};
+  const peso={}, colli={}, diretta={};
+  lista.forEach(o=>{ if(spDirettaOk(o)&&spVicino(o)) diretta[o.id]=true; });
   const gruppi=[...new Set(lista.map(o=>o.canale||"sito"))];
   const sc=cfg.corriere?.tipo==="sendcloud";
   openModal(`<div class="mh"><h2>${ic("truck")} Evadi e stampa etichette</h2><span class="sp"></span><button class="x" data-close>×</button></div>
@@ -6434,6 +6439,7 @@ async function openEvadi(soli){
       ${l.map(o=>{ const pb=spProblema(o); return `<label class="evr ${pb?"pb":""}" data-evr="${esc(o.id)}"><input type="checkbox" data-evk="${esc(o.id)}" ${sel.has(o.id)?"checked":""} ${pb?"":""}>
        <span class="evm"><b class="mono">${esc(o.num)}</b> <b>${esc(o.cliente||"")}</b> ${o.citta?`<span class="sub">· ${esc(o.citta)}${o.prov?" ("+esc(o.prov)+")":""}</span>`:""}
        <span class="sub evd">${esc(ordArt(o))}</span>${spEntro(o)}${pb?`<span class="low" style="display:block">${ic("alert")} ${esc(pb)}</span>`:""}</span>
+       ${spDirettaOk(o)?`<select class="evdir" data-evdir="${esc(o.id)}" title="Clienti vicini: la consegniamo noi, senza corriere"><option value="">Corriere</option><option value="1" ${spVicino(o)?"selected":""}>Consegniamo noi</option></select>`:""}
        ${sc&&o.canale!=="tiktok"?`<span class="evp"><input type="number" min="0.1" step="0.1" data-evp="${esc(o.id)}" placeholder="kg" title="Peso del pacco (vuoto = calcolato dagli articoli)"><input type="number" min="1" max="10" step="1" data-evc="${esc(o.id)}" placeholder="colli" title="Numero di colli"></span>`:""}
        <span class="evs" data-evs="${esc(o.id)}"></span></label>`; }).join("")}</div>`; }).join("")
    :`<div class="panel"><div class="empty">Nessun ordine da spedire 🎉<br><span class="sub">Qui arrivano gli ordini confermati con spedizione di tutti i canali.</span></div></div>`}
@@ -6449,6 +6455,7 @@ async function openEvadi(soli){
   md.querySelectorAll("[data-evk]").forEach(c=>c.onchange=()=>{ c.checked?sel.add(c.dataset.evk):sel.delete(c.dataset.evk); conta(); });
   md.querySelectorAll("[data-evp]").forEach(i=>i.onchange=()=>peso[i.dataset.evp]=Number(i.value)||undefined);
   md.querySelectorAll("[data-evc]").forEach(i=>i.onchange=()=>colli[i.dataset.evc]=parseInt(i.value)||undefined);
+  md.querySelectorAll("[data-evdir]").forEach(i=>i.onchange=()=>{ diretta[i.dataset.evdir]=i.value==="1"; });
   $("#evImp").onclick=()=>openSpedImpost();
   conta();
   $("#evGo").onclick=async()=>{
@@ -6462,7 +6469,7 @@ async function openEvadi(soli){
       const st=md.querySelector(`[data-evs="${CSS.escape(id)}"]`); if(st) st.innerHTML=`<span class="spin"></span>`;
       const o=S.ordiniWeb.find(x=>x.id===id);
       try{
-        const r=await spApi({azione:"evadi",id,opz:{formato:formato==="A4"?"A6":formato,consegna,pesoKg:peso[id],colli:colli[id]}});
+        const r=await spApi({azione:"evadi",id,opz:{formato:formato==="A4"?"A6":formato,consegna,pesoKg:peso[id],colli:colli[id],diretta:!!diretta[id]}});
         fatti.push({pdfs:(r.pdfs||[]).map(b64u8),indirizzo:r.indirizzo?{...o,...r.ordine,evaso:{...(o?.evaso||{}),colli:colli[id]||1}}:null});
         if(r.daConfermare) conf.push(id); if(r.apri) apri.push([o,r]);
         ok.push(id); if(st) st.innerHTML=`<span class="ok">${ic("check")} ${esc(r.ordine?.tracking||r.nota||"fatto")}${r.ristampa?" · ristampa":""}</span>`;
