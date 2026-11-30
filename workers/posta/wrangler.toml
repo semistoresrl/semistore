@@ -12,3 +12,7 @@ SITO = "https://semistore.it"
 binding = "DB"
 database_name = "semistore"
 database_id = "6e27543c-a373-4f48-9f37-78be46f506a3"
+
+# email programmate: il sito le manda quando è ora
+[triggers]
+crons = ["*/5 * * * *"]

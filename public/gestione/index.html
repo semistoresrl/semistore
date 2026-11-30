@@ -2126,7 +2126,7 @@ function openSyncGar(){
 function bindView(){
   const m=$("#main");
   m.querySelectorAll("[data-cons]").forEach(b=>b.onclick=()=>wizScaffale(b.dataset.cons));
-  const acts={aggDanea:()=>openAggDanea(),impArch:()=>openImportArchivio(),ttInv:()=>ttInvio(false),ttRip:()=>ttInvio(true),ttAgg:()=>ttAggiorna(false),pCaselle:()=>gestisciCaselle(),pAgg:()=>{ delete PO.liste[pChiave()]; caricaCartelle(true); caricaCaselle(true); render(); },pScrivi:()=>scriviEmail(),pAltre:()=>caricaElenco(true),nuovoPrev:()=>openPreventivo(null),nuovoNol:()=>openNoleggio(null),nuovaConsegna:()=>wizScaffale("nuovo"),docConsegna:()=>wizScaffale("nuovo"),nuovoUtente:()=>openUtente(),impSbd:()=>openImportSbd(),impFatt:()=>openImportFatture(),impCli:()=>openImportClienti(),impStoArt:()=>openImportStoricoArt(),impSto:()=>openImportStorico(),esporta:()=>openEsporta(),affCfg:()=>openAffCfg(),azzera:()=>openAzzera(),controllo:()=>openControllo(),regAgg:()=>{S.regDati=null;render()},esportaTutto:()=>esportaTutto(),invia:()=>wizInvia(),newOrd:()=>openOrdine(),impOrd:openImportOrdini,evadi:()=>openEvadi(),spImp:()=>openSpedImpost(),distinta:()=>stampaDistinta(),spTrk:()=>openTracking(),spAgg:()=>spImporta(true),newReso:()=>openReso(),newSconto:()=>openSconto(),offerta:openOfferta,expOrd:exportOrdini,danXml:()=>openDaneaXml(),expGiac:exportGiacenze,photos:applyPhotos,new:()=>openTicket(),newric:()=>openRic(),import:openImport,newreq:openReq,savecfg:saveCfg,seed:seedInventory,export:exportCatalog,pubAll:()=>bulkPub(true),unpubAll:()=>bulkPub(false)};
+  const acts={pProg:()=>apriProgrammate(),aggDanea:()=>openAggDanea(),impArch:()=>openImportArchivio(),ttInv:()=>ttInvio(false),ttRip:()=>ttInvio(true),ttAgg:()=>ttAggiorna(false),pCaselle:()=>gestisciCaselle(),pAgg:()=>{ delete PO.liste[pChiave()]; caricaCartelle(true); caricaCaselle(true); render(); },pScrivi:()=>scriviEmail(),pAltre:()=>caricaElenco(true),nuovoPrev:()=>openPreventivo(null),nuovoNol:()=>openNoleggio(null),nuovaConsegna:()=>wizScaffale("nuovo"),docConsegna:()=>wizScaffale("nuovo"),nuovoUtente:()=>openUtente(),impSbd:()=>openImportSbd(),impFatt:()=>openImportFatture(),impCli:()=>openImportClienti(),impStoArt:()=>openImportStoricoArt(),impSto:()=>openImportStorico(),esporta:()=>openEsporta(),affCfg:()=>openAffCfg(),azzera:()=>openAzzera(),controllo:()=>openControllo(),regAgg:()=>{S.regDati=null;render()},esportaTutto:()=>esportaTutto(),invia:()=>wizInvia(),newOrd:()=>openOrdine(),impOrd:openImportOrdini,evadi:()=>openEvadi(),spImp:()=>openSpedImpost(),distinta:()=>stampaDistinta(),spTrk:()=>openTracking(),spAgg:()=>spImporta(true),newReso:()=>openReso(),newSconto:()=>openSconto(),offerta:openOfferta,expOrd:exportOrdini,danXml:()=>openDaneaXml(),expGiac:exportGiacenze,photos:applyPhotos,new:()=>openTicket(),newric:()=>openRic(),import:openImport,newreq:openReq,savecfg:saveCfg,seed:seedInventory,export:exportCatalog,pubAll:()=>bulkPub(true),unpubAll:()=>bulkPub(false)};
   m.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{ if(!S.canWrite&&/^new/.test(b.dataset.act)){toast("Non hai i permessi per modificare");return} acts[b.dataset.act]?.(); });
   bindNuovo(); bindFacile(); bindSito(); bindRichieste(); bindPosta();
   m.querySelectorAll("[data-open]").forEach(el=>el.onclick=()=>openTicket(S.tickets.find(t=>t.id===el.dataset.open)));
@@ -4787,7 +4787,7 @@ function vPosta(){
   const cs=PO.cartelle[PO.c]; if(!cs) caricaCartelle();
   const k=pChiave(), L=PO.liste[k]; if(!L&&!PO.carico) caricaElenco();
   const cart=(cs||[]).find(x=>x.nome===PO.f)||{vista:PO.f==="INBOX"?"In arrivo":PO.f};
-  return header("Posta",`${esc(PO.caselle.find(c=>c.id===PO.c)?.email||"")} · ${esc(cart.vista)}`,`<button class="btn" data-act="pCaselle">${ic("cog")}Caselle</button><button class="btn" data-act="pAgg">${ic("swap")}Aggiorna</button><button class="btn pri" data-act="pScrivi">${ic("plus")}Scrivi</button>`)+
+  return header("Posta",`${esc(PO.caselle.find(c=>c.id===PO.c)?.email||"")} · ${esc(cart.vista)}`,`<button class="btn" data-act="pCaselle">${ic("cog")}Caselle</button><button class="btn" data-act="pAgg">${ic("swap")}Aggiorna</button><button class="btn" data-act="pProg">${ic("clock")}Programmate <b class="pn" id="pProgN">${PO.prog||""}</b></button><button class="btn pri" data-act="pScrivi">${ic("plus")}Scrivi</button>`)+
   `<div id="paBox"></div><div class="pbox"><div class="chips pcas">${PO.caselle.map(c=>`<button class="chip ${c.id===PO.c?"on":""}" data-pc="${c.id}">${esc(c.nome||c.email)}${PO.nuove[c.id]?` <b class="pn">${PO.nuove[c.id]}</b>`:""}${c.errore?" ⚠️":""}</button>`).join("")}</div>
    <div class="chips pfol">${(cs||[]).map(f=>`<button class="chip ${f.nome===PO.f?"on":""} ${f.uso==="spam"?"spam":""}" data-pf="${esc(f.nome)}">${ic(USO_IC[f.uso]||"folder")}${esc(f.vista)}${f.nuove?` <b class="pn">${f.nuove}</b>`:f.uso==="spam"&&f.tot?` <b class="pn sp">${f.tot}</b>`:""}</button>`).join("")||`<span class="sub">Carico le cartelle…</span>`}</div>
    <div class="toolbar"><input type="search" id="pQ" placeholder="Cerca in ${esc(cart.vista)}: mittente, oggetto, testo…" value="${esc(PO.cerca)}"></div>
@@ -4944,11 +4944,89 @@ async function apriEmail(uid){
 }
 
 /* ---------- scrivi ---------- */
+/* ---------- FATTURE DEL CLIENTE: AVVISO DI SCADENZA E SOLLECITO (30/11) ----------
+   Dalla scheda cliente (solo amministratore e contabilità): fatture degli ultimi 24 mesi con scadenza (da Danea o calcolata
+   dal pagamento: 30/60/90 gg fine mese, +10…), stato (in scadenza, scaduta, pagata), storico avvisi e solleciti.
+   L'email parte da amministrazione@ (o info@) con la copia della fattura in PDF; si può programmare (es. 3 giorni prima). */
+const fNum=(num,data)=>{ const n=String(num||""), yy=String(data||"").slice(2,4); return n.length===6&&n.startsWith(yy)?String(+n.slice(2)):n; };
+const fEur=v=>(Number(v)||0).toLocaleString("it-IT",{style:"currency",currency:"EUR"});
+const g12=t=>{ const d=new Date(t); d.setHours(12,0,0,0); return d.getTime(); };
+function fatStato(d,c){
+  const tot=d.ftot!=null?Number(d.ftot):Math.round((Number(d.imp)||0)*122)/100, pag=d.pagamento||c?.pagamento||"", info=pagInfo(pag);
+  const scad=d.scadenza?[g12(new Date(d.scadenza+"T12:00:00"))]:pagScadenze(info,new Date(d.data+"T12:00:00").getTime());
+  const oggi=g12(Date.now()), prossima=scad.find(x=>x>=oggi), ultima=scad[scad.length-1];
+  let st="immediato";
+  if(d.pagato===1) st="pagata"; else if(scad.length) st=prossima?"scadenza":"scaduta";
+  return {d,tot,pag,info,scad,prossima,ultima,st,riba:info?.metodo==="RiBa",giorni:st==="scaduta"?Math.round((oggi-ultima)/864e5):prossima?Math.round((prossima-oggi)/864e5):0};
+}
+async function fattureCliente(c,tutte){
+  const box=$("#clFat"); if(!box||!vediSoldi()||!c?.id) return;
+  box.innerHTML=`<div class="panel" style="margin:0 0 12px"><h3>${ic("clock")} Fatture e scadenze</h3><div class="empty" style="padding:8px">Carico…</div></div>`;
+  let R,P; try{ [R,P]=await Promise.all([SEMI.req("conti/cliente?cli="+encodeURIComponent(c.id)),isAdmin()?pReq("programmate?cli="+encodeURIComponent(c.id)).catch(()=>({email:[]})):Promise.resolve({email:[]})]); }
+  catch(e){ box.innerHTML=`<div class="panel" style="margin:0 0 12px"><h3>${ic("clock")} Fatture e scadenze</h3><div class="sub">${esc(e.message)}</div></div>`; return; }
+  if(!$("#clFat")) return;
+  const da=new Date(); da.setMonth(da.getMonth()-24); const daS=da.toISOString().slice(0,10);
+  const unAnno=new Date(); unAnno.setMonth(unAnno.getMonth()-12); const unS=unAnno.toISOString().slice(0,10);
+  const tutteF=(R.docs||[]).filter(d=>d.tipo==="fattura"&&d.verso!=="acquisto"&&String(d.data)>=daS).map(d=>fatStato(d,c));
+  const storico=id=>(P.email||[]).filter(x=>x.rif&&(x.rif.docs||[]).includes(id)&&x.stato!=="annullata");
+  const daFare=tutteF.filter(f=>(f.st==="scadenza"&&f.giorni<=30)||(f.st==="scaduta"&&String(f.d.data)>=unS));
+  const L=tutte?tutteF:daFare, scadute=L.filter(f=>f.st==="scaduta");
+  const stHtml=f=>f.st==="pagata"?`<span class="badge st-Pronto">pagata${f.d.pagatoIl?" il "+fmtG(new Date(f.d.pagatoIl+"T12:00").getTime()):""}</span>`:f.st==="immediato"?`<span class="sub">pagamento immediato</span>`:
+    f.st==="scaduta"?`<span class="badge st-Attesa_ricambi">scaduta da ${f.giorni} g</span> <span class="sub">${fmtG(f.ultima)}</span>`:`<span class="badge st-Ricevuto">${f.giorni===0?"scade oggi":"scade tra "+f.giorni+" g"}</span> <span class="sub">${fmtG(f.prossima)}</span>`;
+  const stoHtml=f=>{ const s=storico(f.d.id); if(!s.length) return ""; const av=s.filter(x=>x.rif.tipo==="avviso"), so=s.filter(x=>x.rif.tipo==="sollecito");
+    const t=x=>x.stato==="attesa"?"programmato "+quandoTesto(x.quando):fmtG(x.inviataAt||x.quando);
+    return `<div class="sub">${av.length?"avviso: "+av.map(t).join(", "):""}${av.length&&so.length?" · ":""}${so.length?(so.length>1?so.length+" solleciti: ":"sollecito: ")+so.map(t).join(", "):""}</div>`; };
+  $("#clFat").innerHTML=`<div class="panel" style="margin:0 0 12px"><h3 style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${ic("clock")} Fatture e scadenze<span class="sp" style="flex:1"></span>
+     <button class="chip ${tutte?"":"on"}" data-ff="0">Da avvisare o sollecitare (${daFare.length})</button><button class="chip ${tutte?"on":""}" data-ff="1">Tutte (24 mesi, ${tutteF.length})</button></h3>
+    <div class="sub" style="margin-bottom:8px">Danea non registra gli incassi: segna <b>Pagata</b> le fatture già incassate, così non partono avvisi inutili. Scadenze dal pagamento del documento (${esc(tutteF[0]?.pag||c.pagamento||"—")}), sempre a fine mese.</div>
+    ${scadute.length>1?`<button class="btn pri sm" id="fSolTutte" style="margin-bottom:8px">${ic("send")}Sollecita tutte le scadute (${scadute.length}) in un'email</button>`:""}
+    ${L.length?`<table><thead><tr><th>Fattura</th><th class="num">Totale</th><th>Pagamento</th><th>Stato</th><th></th></tr></thead><tbody>${L.map((f,i)=>`<tr><td><b>n. ${esc(fNum(f.d.num,f.d.data))}</b> <span class="sub">del ${fmtG(new Date(f.d.data+"T12:00").getTime())}</span>${stoHtml(f)}</td><td class="num"><b>${fEur(f.tot)}</b></td><td class="sub">${esc(f.pag||"—")}</td><td>${stHtml(f)}</td>
+      <td style="white-space:nowrap">${f.st==="scadenza"?`<button class="btn sm" data-fav="${i}">${ic("clock")}Avvisa</button>`:""}${f.st==="scaduta"?`<button class="btn sm pri" data-fso="${i}">${ic("send")}Sollecita</button>`:""}${f.st==="scadenza"||f.st==="scaduta"?` <button class="btn sm" data-fwa="${i}">WhatsApp</button> <button class="btn sm" data-fpg="${i}">${ic("check")}Pagata</button>`:""}</td></tr>`).join("")}</tbody></table>`
+      :`<div class="empty" style="padding:8px">${tutte?"Nessuna fattura negli ultimi 24 mesi.":"Niente da avvisare o sollecitare: nessuna fattura in scadenza nei prossimi 30 giorni o scaduta nell'ultimo anno."}</div>`}</div>`;
+  const box2=$("#clFat");
+  box2.querySelectorAll("[data-ff]").forEach(b=>b.onclick=()=>fattureCliente(c,b.dataset.ff==="1"));
+  box2.querySelectorAll("[data-fav]").forEach(b=>b.onclick=()=>emailFatture(c,[L[+b.dataset.fav]],"avviso",storico));
+  box2.querySelectorAll("[data-fso]").forEach(b=>b.onclick=()=>emailFatture(c,[L[+b.dataset.fso]],"sollecito",storico));
+  const st=$("#fSolTutte"); if(st) st.onclick=()=>emailFatture(c,scadute,"sollecito",storico);
+  box2.querySelectorAll("[data-fwa]").forEach(b=>b.onclick=()=>{ const f=L[+b.dataset.fwa]; const n=String(c.cell||c.tel||"").replace(/\D/g,""); const num=n?(n.startsWith("39")?n:"39"+n):"";
+    const t=f.st==="scaduta"?`Buongiorno ${c.nome}, le scriviamo da SE.M.I. (Semi Store): la fattura n. ${fNum(f.d.num,f.d.data)} del ${fmtG(new Date(f.d.data+"T12:00").getTime())} di ${fEur(f.tot)}, scaduta il ${fmtG(f.ultima)}, non risulta ancora pagata. Se ha già provveduto ci mandi la ricevuta, grazie.`
+      :`Buongiorno ${c.nome}, le ricordiamo da SE.M.I. (Semi Store) che il ${fmtG(f.prossima)} scade la fattura n. ${fNum(f.d.num,f.d.data)} di ${fEur(f.tot)}. Grazie!`;
+    window.open(`https://wa.me/${num}?text=${encodeURIComponent(t)}`,"_blank"); });
+  box2.querySelectorAll("[data-fpg]").forEach(b=>b.onclick=async()=>{ const f=L[+b.dataset.fpg]; if(b.dataset.sure!=="1"){ b.dataset.sure="1"; b.textContent="Pagata oggi? Tocca di nuovo"; return; }
+    b.disabled=true; try{ await SEMI.post("conti/salva",{id:f.d.id,campi:{pagato:1,pagatoIl:new Date().toISOString().slice(0,10)}}); toast("Segnata pagata"); fattureCliente(c,tutte); }catch(e){ b.disabled=false; toast(e.message); } });
+}
+async function emailFatture(c,lista,tipo,storico){
+  if(!isAdmin()){ toast("Le email le manda l'amministratore"); return; }
+  if(!SUL_SITO) return;
+  if(PO.caselle===null) await caricaCaselle(false);
+  const cas=PO.caselle||[], da=(cas.find(x=>x.id==="cf-amministrazione")||cas.find(x=>x.id==="cf-info")||cas[0])?.id;
+  toast("Preparo l'email con le fatture…");
+  const allegati=[];
+  for(const f of lista){ const p=String(f.d.id).split(":"); if(p[0]!=="D") continue; const id=arIdDa(p[1],f.d.data,p[3]);
+    try{ const r=await SEMI.req("storicodoc?id="+encodeURIComponent(id)); const blob=await docDaneaPdf([r.doc],true); allegati.push({url:URL.createObjectURL(blob),nome:docFile([r.doc]),tipo:"application/pdf"}); }catch(e){} }
+  const nf1=f=>`n. ${fNum(f.d.num,f.d.data)} del ${fmtG(new Date(f.d.data+"T12:00").getTime())}`, uno=lista.length===1, f0=lista[0];
+  const gia=lista.some(f=>storico(f.d.id).some(x=>x.rif.tipo==="sollecito"));
+  let oggetto, testo, quando=0;
+  if(tipo==="avviso"){
+    oggetto=`Promemoria scadenza fattura ${nf1(f0)} - SE.M.I. S.R.L.`;
+    testo=`Gentile ${c.nome},\n\nle ricordiamo che il ${fmtG(f0.prossima)} scade il pagamento della fattura ${nf1(f0)}, di ${fEur(f0.tot)}${f0.pag?" ("+f0.pag+")":""}.\n\n`+
+      (f0.riba?"Il pagamento avverrà con ricevuta bancaria (RiBa) presso la sua banca: le chiediamo solo di verificare la disponibilità sul conto alla data di scadenza.":"Se ha già provveduto al pagamento, non tenga conto di questo messaggio.")+
+      `\n\nIn allegato trova la copia di cortesia della fattura.\n\nCordiali saluti\nAmministrazione SE.M.I. S.R.L.`;
+    const t=f0.prossima-3*864e5; const d=new Date(t); d.setHours(9,0,0,0); if(d.getTime()>Date.now()+3600e3) quando=d.getTime();
+  } else {
+    oggetto=`${gia?"Secondo sollecito":"Sollecito"} di pagamento ${uno?"fattura "+nf1(f0):lista.length+" fatture"} - SE.M.I. S.R.L.`;
+    testo=`Gentile ${c.nome},\n\n`+(uno?`dai nostri controlli la fattura ${nf1(f0)}, di ${fEur(f0.tot)}, scaduta il ${fmtG(f0.ultima)}, non risulta ancora pagata.`
+      :`dai nostri controlli le seguenti fatture non risultano ancora pagate:\n\n${lista.map(f=>`- fattura ${nf1(f)}: ${fEur(f.tot)}, scaduta il ${fmtG(f.ultima)}`).join("\n")}\n\nTotale: ${fEur(lista.reduce((s,f)=>s+f.tot,0))}`)+
+      `\n\nLe chiediamo di provvedere al saldo al più presto${gia?" e comunque entro 7 giorni":""}. Se ha già pagato, ci invii per favore la ricevuta rispondendo a questa email e non tenga conto di questo sollecito.\n\nIn allegato ${uno?"la copia della fattura":"le copie delle fatture"}.\n\nPer qualsiasi chiarimento può rispondere a questa email o chiamarci allo 081 553 6604.\n\nCordiali saluti\nAmministrazione SE.M.I. S.R.L.`;
+  }
+  await scriviEmail({titolo:tipo==="avviso"?"Avviso di scadenza":"Sollecito di pagamento",da,a:c.email||c.pec||"",oggetto,testo,quando,allegatiDa:allegati,rif:{tipo,cli:c.id,docs:lista.map(f=>f.d.id),nums:lista.map(f=>fNum(f.d.num,f.d.data))},dopo:()=>setTimeout(()=>fattureCliente(c),400)});
+  if(!c.email&&!c.pec) toast("Il cliente non ha email in anagrafica: scrivila nel campo A");
+}
 async function scriviEmail(o={}){
   const allegati=[]; const cas=PO.caselle||[];
-  openModal(`<div class="mh"><h2>${o.rispondi?"Rispondi":o.allegatiDa?"Inoltra":"Nuova email"}</h2><span class="sp"></span><button class="x" data-close>×</button></div>
+  openModal(`<div class="mh"><h2>${o.titolo?esc(o.titolo):o.rispondi?"Rispondi":o.allegatiDa?"Inoltra":"Nuova email"}</h2><span class="sp"></span><button class="x" data-close>×</button></div>
   <div class="mb"><div class="fs"><div class="f">
-   <label class="fl" style="grid-column:span 2">Da<select id="wDa">${cas.map(c=>`<option value="${c.id}" ${c.id===PO.c?"selected":""}>${esc(c.nome)} &lt;${esc(c.email)}&gt;</option>`).join("")}</select></label>
+   <label class="fl" style="grid-column:span 2">Da<select id="wDa">${cas.map(c=>`<option value="${c.id}" ${c.id===(o.da&&cas.some(x=>x.id===o.da)?o.da:PO.c)?"selected":""}>${esc(c.nome)} &lt;${esc(c.email)}&gt;</option>`).join("")}</select></label>
    <label class="fl" style="grid-column:span 2">A<input id="wA" type="email" multiple value="${esc(o.a||"")}" placeholder="cliente@email.it (più indirizzi separati da virgola)"></label>
    <label class="fl" style="grid-column:span 2">Cc<input id="wCc" value="${esc(o.cc||"")}"></label>
    <label class="fl" style="grid-column:span 2">Oggetto<input id="wOg" value="${esc(o.oggetto||"")}"></label>
@@ -4956,8 +5034,14 @@ async function scriviEmail(o={}){
    ${o.citazione&&aiAttiva()?`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px"><button class="btn sm pri" id="wAi">✨ Scrivi la bozza con l'AI</button><input id="wAiNote" placeholder="facoltativo: cosa rispondere (es. pezzo arriva lunedì, costo 45 € + IVA)" style="flex:1;min-width:200px"></div><div class="sub">Rileggi sempre: dove mancano dati l'AI scrive [DA COMPLETARE].</div>`:""}
    ${o.citazione?`<details class="sub"><summary>Testo originale (va in fondo alla risposta)</summary><pre class="ptxt" style="max-height:200px;overflow:auto">${esc(o.citazione)}</pre></details>`:""}
    <div style="margin-top:10px"><label class="btn sm">${ic("plus")}Allega file<input type="file" id="wFi" multiple style="display:none"></label> <span id="wAl" class="patt"></span></div>
-   <p class="sub">La firma della casella viene aggiunta in fondo. La copia resta in “Inviati”, anche su webmail.</p></div></div>
+   <div id="wQbox" style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end"><label class="fl" style="min-width:220px">${ic("clock")} Quando parte<select id="wQs">${quandoOpzioni(o.quando)}</select></label><label class="fl" id="wQdl" style="display:${o.quando?"block":"none"}">Giorno e ora<input type="datetime-local" id="wQd" value="${o.quando?dtLocale(o.quando):""}"></label><span class="sub" id="wQinfo"></span></div>
+   <p class="sub">La firma della casella viene aggiunta in fondo. La copia resta in “Inviati”, anche su webmail. Programmata: la scrivi adesso, parte da sola all'ora scelta (anche ad app chiusa); la trovi in Posta → Programmate, dove puoi cambiarla o annullarla.</p></div></div>
   <div class="mf"><button class="btn" data-close>Annulla</button><button class="btn pri" id="wGo">${ic("send")}Invia</button></div>`);
+  const qMs=()=>{ const v=$("#wQs").value; if(!v) return 0; if(v==="x"){ const t=$("#wQd").value; return t?new Date(t).getTime():0; } return Number(v); };
+  const qAgg=()=>{ const cf=String($("#wDa").value||"").startsWith("cf-"); $("#wQbox").style.display=cf?"flex":"none"; if(!cf) $("#wQs").value="";
+    $("#wQdl").style.display=$("#wQs").value==="x"?"block":"none"; const q=qMs(); const b=$("#wGo"); if(b&&!b.disabled) b.innerHTML=q?ic("clock")+"Programma":ic("send")+"Invia";
+    $("#wQinfo").textContent=q?(q<Date.now()+60000?"l'ora scelta è già passata: parte subito":"parte "+quandoTesto(q)):""; };
+  $("#wQs").onchange=()=>{ if($("#wQs").value==="x"&&!$("#wQd").value) $("#wQd").value=dtLocale(Date.now()+3600e3); qAgg(); }; $("#wQd").oninput=qAgg; $("#wDa").addEventListener("change",qAgg); qAgg();
   const bAi=$("#wAi"); if(bAi) bAi.onclick=async()=>{ bAi.disabled=true; bAi.textContent="Scrivo…"; const r=await aiChiedi("risposta",{testo:"Oggetto: "+(o.oggetto||"")+"\n\n"+o.citazione,istruzioni:$("#wAiNote").value.trim()}); bAi.disabled=false; bAi.textContent="✨ Riscrivi con l'AI";
     if(r?.testo){ $("#wTx").value=r.testo.replace(/\n{3,}/g,"\n\n"); toast("Bozza pronta: rileggila prima di inviare"); } else toast("L'AI non ha risposto: riprova o scrivi a mano"); };
   const draw=()=>{ $("#wAl").innerHTML=allegati.map((a,i)=>`<span class="chip on">${esc(a.nome)} <button data-ra="${i}" style="border:0;background:none;cursor:pointer">×</button></span>`).join(""); $("#wAl").querySelectorAll("[data-ra]").forEach(b=>b.onclick=()=>{ allegati.splice(b.dataset.ra,1); draw(); }); };
@@ -4966,11 +5050,38 @@ async function scriviEmail(o={}){
   $("#wFi").onchange=async()=>{ for(const f of $("#wFi").files){ if(allegati.reduce((s,x)=>s+x.dim,0)+f.size>15e6){ toast("Massimo 15 MB di allegati"); break; } allegati.push({nome:f.name,tipo:f.type||"application/octet-stream",b64:await aB64(f),dim:f.size}); } $("#wFi").value=""; draw(); };
   if(!o.a) setTimeout(()=>$("#wA")?.focus(),80); else setTimeout(()=>{ const t=$("#wTx"); if(t){ t.focus(); t.setSelectionRange(0,0); } },80);
   $("#wGo").onclick=async()=>{ const b=$("#wGo"); if(!$("#wA").value.trim()){ toast("Scrivi il destinatario"); return; } if(!$("#wOg").value.trim()&&b.dataset.sure!=="1"){ b.dataset.sure="1"; b.innerHTML="Senza oggetto? Tocca di nuovo"; return; }
-    b.disabled=true; b.innerHTML="Invio…";
-    try{ const c=$("#wDa").value; const r=await pPost("invia",{c,a:$("#wA").value,cc:$("#wCc").value,oggetto:$("#wOg").value,testo:$("#wTx").value,citazione:o.citazione||"",rispondi:o.rispondi&&c===PO.c?o.rispondi:null,allegati:allegati.map(({nome,tipo,b64})=>({nome,tipo,b64}))});
-      toast("Inviata ✓ "+(r.copia||"")); closeModal(); Object.keys(PO.liste).forEach(k=>{ if(k.startsWith(c+"|")) delete PO.liste[k]; }); caricaCartelle(true); render(); }
-    catch(e){ b.disabled=false; b.innerHTML=ic("send")+"Invia"; toast("Non inviata: "+e.message); } };
+    const quando=qMs(); b.disabled=true; b.innerHTML=quando?"Programmo…":"Invio…";
+    try{ const c=$("#wDa").value; const r=await pPost("invia",{c,a:$("#wA").value,cc:$("#wCc").value,oggetto:$("#wOg").value,testo:$("#wTx").value,citazione:o.citazione||"",rispondi:o.rispondi&&c===PO.c?o.rispondi:null,allegati:allegati.map(({nome,tipo,b64})=>({nome,tipo,b64})),quando:quando||undefined,rif:o.rif||undefined});
+      toast(r.programmata?"Programmata ✓ partirà "+quandoTesto(r.quando):"Inviata ✓ "+(r.copia||"")); closeModal(); PO.prog=null; if(o.dopo) try{ o.dopo(r); }catch(e){} Object.keys(PO.liste).forEach(k=>{ if(k.startsWith(c+"|")) delete PO.liste[k]; }); caricaCartelle(true); render(); }
+    catch(e){ b.disabled=false; b.innerHTML=qMs()?ic("clock")+"Programma":ic("send")+"Invia"; toast("Non inviata: "+e.message); } };
 }
+/* ---------- EMAIL PROGRAMMATE (30/11) ---------- */
+const dtLocale=t=>{ const d=new Date(t), z=n=>String(n).padStart(2,"0"); return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`; };
+function quandoTesto(t){ const d=new Date(t), oggi=new Date(); const g=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime(); const dd=Math.round((g(d)-g(oggi))/864e5);
+  const ora=d.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
+  return (dd===0?"oggi":dd===1?"domani":dd>1&&dd<7?d.toLocaleDateString("it-IT",{weekday:"long"}):d.toLocaleDateString("it-IT",{weekday:"short",day:"numeric",month:"short"}))+" alle "+ora; }
+function quandoOpzioni(pre){ const o=[["","Subito"]], adesso=new Date(); const a=(g,h,m)=>{ const d=new Date(); d.setDate(d.getDate()+g); d.setHours(h,m,0,0); return d.getTime(); };
+  if(adesso.getHours()<20) o.push([a(0,20,0),"Stasera alle 20:00"]);
+  o.push([a(1,8,30),"Domani alle 8:30"],[a(1,9,0),"Domani alle 9:00"],[a(1,15,0),"Domani alle 15:00"]);
+  const lun=(8-adesso.getDay())%7||7; if(lun>1) o.push([a(lun,9,0),"Lunedì alle 9:00"]);
+  o.push(["x","Scegli giorno e ora…"]);
+  return o.map(([v,t])=>`<option value="${v}" ${pre&&v==="x"?"selected":""}>${t}</option>`).join(""); }
+const PROG_ST={attesa:["In programma","st-Ricevuto"],invio:["Sta partendo","st-In_lavorazione"],inviata:["Inviata","st-Pronto"],errore:["Non partita","st-Attesa_ricambi"],annullata:["Annullata",""]};
+async function apriProgrammate(){
+  openModal(`<div class="mh"><h2>${ic("clock")} Email programmate</h2><span class="sp"></span><button class="x" data-close>×</button></div><div class="mb" id="ppB"><div class="empty">Carico…</div></div><div class="mf"><button class="btn" data-close>Chiudi</button></div>`);
+  const disegna=async()=>{ let r; try{ r=await pReq("programmate"); }catch(e){ $("#ppB").innerHTML=`<div class="banner err">${esc(e.message)}</div>`; return; }
+    PO.prog=r.email.filter(x=>x.stato==="attesa").length; postaProgBadge();
+    $("#ppB").innerHTML=r.email.length?`<p class="sub" style="margin-top:0">Partono da sole all'ora scelta, anche con l'app chiusa (controllo ogni 5 minuti). Qui anche quelle partite negli ultimi 7 giorni.</p><div class="olist" style="gap:8px">${r.email.map(x=>{ const st=PROG_ST[x.stato]||[x.stato,""], att=x.stato==="attesa"||x.stato==="errore";
+      return `<div class="panel" style="margin:0;padding:10px 12px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="badge ${st[1]}">${st[0]}</span><b>${esc(x.oggetto||"(senza oggetto)")}</b><span class="sp" style="flex:1"></span><span class="sub">${x.stato==="inviata"?"partita "+quandoTesto(x.inviataAt):quandoTesto(x.quando)}</span></div>
+       <div class="sub">a ${esc(x.a)} · da ${esc(x.casella)}@semistore.it${x.allegati?` · ${x.allegati} allegat${x.allegati>1?"i":"o"}`:""}${x.chi?" · scritta da "+esc(x.chi):""}</div>${x.errore?`<div class="banner err" style="margin:6px 0 0">${esc(x.errore)}</div>`:""}
+       ${att?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn sm pri" data-ppo="${x.id}">${ic("send")}Manda adesso</button><input type="datetime-local" data-ppd="${x.id}" value="${dtLocale(x.quando)}" style="max-width:210px"><button class="btn sm" data-pps="${x.id}">Cambia orario</button><button class="btn sm" data-ppa="${x.id}">Annulla</button></div>`:""}</div>`; }).join("")}</div>`:`<div class="empty">Nessuna email programmata. Quando scrivi un'email scegli <b>Quando parte</b>.</div>`;
+    const az=async(id,azione,quando)=>{ try{ await pPost("programmate",{id,azione,quando}); toast(azione==="annulla"?"Annullata":azione==="ora"?"Partita":"Orario cambiato"); }catch(e){ toast(e.message); } disegna(); };
+    $("#ppB").querySelectorAll("[data-ppo]").forEach(b=>b.onclick=()=>az(b.dataset.ppo,"ora"));
+    $("#ppB").querySelectorAll("[data-ppa]").forEach(b=>b.onclick=()=>{ if(b.dataset.sure!=="1"){ b.dataset.sure="1"; b.textContent="Sicuro? Tocca di nuovo"; return; } az(b.dataset.ppa,"annulla"); });
+    $("#ppB").querySelectorAll("[data-pps]").forEach(b=>b.onclick=()=>{ const v=$("#ppB").querySelector(`[data-ppd="${b.dataset.pps}"]`).value; if(!v) return toast("Scegli giorno e ora"); az(b.dataset.pps,"sposta",new Date(v).getTime()); }); };
+  disegna();
+}
+function postaProgBadge(){ const b=$("#pProgN"); if(b) b.textContent=PO.prog?String(PO.prog):""; }
 
 /* ---------- caselle e Plesk ---------- */
 async function gestisciCaselle(){
@@ -5090,6 +5201,7 @@ function disegnaAttesa(){ const b=$("#paBox"), r=PO.pa; if(!b||!r||!r.n) { if(b)
   $("#paImp").onclick=async()=>{ const x=$("#paImp"); x.disabled=true; x.textContent="Sposto…"; try{ const o=await SEMI.post("../posta/attesa?importa=1",{}); toast(o.errore?`Spostate ${o.ok}, le altre restano in attesa: ${o.errore}`:`${o.ok} email messe nella Posta`); PO.pa=null; render(); }catch(e){ toast("Non riesco ancora: "+(e.message||"errore")); x.disabled=false; x.textContent="Metti nella Posta"; } };
 }
 function bindPosta(){ const m=$("#main");
+  if(isAdmin()&&PO.prog===undefined){ PO.prog=0; pReq("programmate").then(r=>{ PO.prog=r.email.filter(x=>x.stato==="attesa").length; postaProgBadge(); }).catch(()=>{}); }
   if(isAdmin()&&$("#paBox")){ if(PO.pa&&Date.now()-PO.pa.at<60000) disegnaAttesa(); else SEMI.req("../posta/attesa").then(r=>{ PO.pa={...r,at:Date.now()}; disegnaAttesa(); }).catch(()=>{}); }
   m.querySelectorAll("[data-pc]").forEach(b=>b.onclick=()=>{ PO.c=b.dataset.pc; PO.f="INBOX"; PO.cerca=""; PO.sel=new Set(); render(); });
   m.querySelectorAll("[data-pf]").forEach(b=>b.onclick=()=>{ PO.f=b.dataset.pf; PO.cerca=""; PO.sel=new Set(); render(); });
@@ -5832,7 +5944,7 @@ function openCliente(c){
   const wa=waLink(c.cell||c.tel,`Buongiorno ${c.nome}, `); const vs=vediSoldi();
   openModal(`<div class="mh"><h2>${esc(c.nome)}</h2><span class="sp"></span>${c.id?`<span class="sub mono">${esc(c.id)}</span>`:""}<button class="x" data-close>×</button></div><div class="mb">
    <div class="chips" style="margin-bottom:10px">${[c.tel&&`<a class="chip" href="tel:${esc(c.tel)}">${ic("phone")} ${esc(c.tel)}</a>`,c.cell&&c.cell!==c.tel&&`<a class="chip" href="tel:${esc(c.cell)}">${ic("phone")} ${esc(c.cell)}</a>`,wa&&`<a class="chip" href="${wa}" target="_blank">${ic("chat")} WhatsApp</a>`,c.email&&`<a class="chip" href="mailto:${esc(c.email)}">${ic("send")} ${esc(c.email)}</a>`,c.pec&&`<a class="chip" href="mailto:${esc(c.pec)}">PEC</a>`,(c.ind||c.citta)&&`<a class="chip" href="https://www.google.com/maps/search/${encodeURIComponent([c.ind,c.cap,c.citta,c.prov].filter(Boolean).join(" "))}" target="_blank">${ic("globe")} ${esc([c.ind,c.cap,c.citta,c.prov].filter(Boolean).join(" "))}</a>`,c.piva&&`<span class="chip">P.IVA ${esc(c.piva)}</span>`,c.cf&&c.cf!==c.piva&&`<span class="chip">C.F. ${esc(c.cf)}</span>`].filter(Boolean).join("")}</div>
-   <div id="affBox" class="aff"></div>${c.id&&String(c.id).startsWith("D")?`<button class="btn" id="clArch" style="margin-bottom:10px">${ic("clipboard")}Tutti i documenti Danea del cliente (riparazioni, DDT, fatture)</button>`:""}
+   <div id="affBox" class="aff"></div>${vediSoldi()?`<div id="clFat"></div>`:""}${c.id&&String(c.id).startsWith("D")?`<button class="btn" id="clArch" style="margin-bottom:10px">${ic("clipboard")}Tutti i documenti Danea del cliente (riparazioni, DDT, fatture)</button>`:""}
    <div class="kpis" style="margin-bottom:12px">
     <div class="kpi soldi"><div class="l">Fatturato Danea 2024–2026</div><div class="v">${eur(fattTot)}</div><div class="s">${[2024,2025,2026].map(y=>`${y}: ${eur(fatt[y])}`).join(" · ")}</div></div>
     <div class="kpi"><div class="l">Riparazioni</div><div class="v">${nf(st.length+sch.length)}</div><div class="s">${st.length?`${nf(st.length)} in Danea (${vs?eur(stTot)+", ":""}${fmtDay(primo).slice(-4)}–${fmtDay(ultimo).slice(-4)})`:"nessuna in Danea"}${sch.length?` · ${sch.length} nell'app`:""}</div></div>
@@ -5862,6 +5974,7 @@ function openCliente(c){
   $("#clPrev").onclick=()=>{ closeModal(); const p=pvNuovo(); Object.assign(p,{cliente:c.nome,tel:c.tel||c.cell||"",email:c.email||"",piva:c.piva||c.cf||"",ind:[c.ind,c.cap,c.citta,c.prov].filter(Boolean).join(" "),cliId:c.id||""}); openPreventivo(p); };
   affScheda(c);
   const ca=$("#clArch"); if(ca) ca.onclick=()=>apriArchivioCliente(c);
+  fattureCliente(c);
   const ps=$("#clPagS"); if(ps) ps.onclick=async()=>{ const v=$("#clPag").value.trim();
     if(await write(()=>S.db.doc("clienti/"+cliChunk(c.id)).merge({items:{[c.id]:{pagamento:v,updatedAt:Date.now()}}}),"Pagamento salvato")){ c.pagamento=v; closeModal(); openCliente(c); } };
 }

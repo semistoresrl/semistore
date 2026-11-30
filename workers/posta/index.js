@@ -3,6 +3,10 @@
 // Se il salvataggio non riesce l'email va in attesa sul sito (/api/posta/attesa); se non riesce nemmeno quello viene rifiutata, così chi scrive lo sa.
 import { riceviEmail } from '../../functions/_lib/postacf.js';
 export default {
+  // ogni 5 minuti: fa partire le email programmate dall'app (/api/posta/programmate)
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(fetch((env.SITO || 'https://semistore.it') + '/api/posta/programmate', { method: 'POST' }).then((r) => r.text()).catch((e) => console.log('programmate', e.message)));
+  },
   async email(message, env, ctx) {
     const raw = await new Response(message.raw).arrayBuffer();
     let r, errore = '';

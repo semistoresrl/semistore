@@ -9,6 +9,7 @@
 //  POST azione {c,f,uid,op}              → letto | nonletto | stella | nostella | spam | nonspam | cestino | elimina | sposta(verso)
 //  POST invia {c,a,cc,oggetto,testo,rispondi:{f,uid},allegati:[{nome,tipo,b64}]}
 import { gdb, json, utente } from '../../../_lib/gestione.js';
+import { FIRMA, inviaDaCasella, registra, elenco as elencoProg, cambia as cambiaProg, esegui as eseguiProg } from '../../../_lib/postaprog.js';
 import { cdb, caselleCf, grezzoCf, inviaResend, salvaInviata, testoInHtml, DOMINIO } from '../../../_lib/postacf.js';
 import { pdb, cifra, decifra, Imap, inviaSmtp, leggiMime, parteMime, costruisci, indirizzi, dec2047, segreto, pleskSito, pleskCaselle, pleskCrea, pleskPassword, pleskElimina, nuovaPassword, diagnosi } from '../../../_lib/posta.js';
 
@@ -27,7 +28,6 @@ async function salva(env, d, c) {
     ON CONFLICT(id) DO UPDATE SET email=excluded.email,nome=excluded.nome,utente=excluded.utente,pass=excluded.pass,host=excluded.host,porta=excluded.porta,sic=excluded.sic,shost=excluded.shost,sporta=excluded.sporta,ssic=excluded.ssic,firma=excluded.firma,ordine=excluded.ordine`)
     .bind(c.id, c.email, c.nome, c.utente, await cifra(env, c.pass), c.host, c.porta, c.sic, c.shost, c.sporta, c.ssic, c.firma, c.ordine, Date.now()).run();
 }
-const FIRMA = "SEMI STORE · SE.M.I. S.R.L.\nConcessionario DEWALT Lazio, Campania, Molise\nCentro assistenza autorizzato DEWALT · STANLEY · BLACK+DECKER\n\nPunto vendita e laboratorio: Viale G. Marconi 225, 80020 Casavatore (NA)\nTel. 081 553 6604 · WhatsApp +39 375 626 6947 · info@semistore.it\nLun–Ven 8:30–13:00 / 14:30–18:00\n\nNegozio online: https://semistore.it\nAssistenza e stato riparazione: https://semistore.it/assistenza/\nTi siamo stati utili? Lasciaci una recensione: https://search.google.com/local/writereview?placeid=ChIJpQmSJREIOxMRsHBGmNErdn0\nInstagram e TikTok @semistore.it\n\nSE.M.I. S.R.L. – Sede legale: Centro Direzionale Isola E7, 80143 Napoli (NA)\nP.IVA e C.F. 07149740636 – REA NA-583904 – Capitale sociale € 49.000,00 i.v.\nPEC: semi@pec.it\n\nQuesta email e gli eventuali allegati sono riservati e destinati solo alle persone indicate. Se l'hai ricevuta per errore, avvisaci rispondendo e cancellala: è vietato usarla, copiarla o inoltrarla. I dati personali sono trattati secondo il Regolamento UE 2016/679 (GDPR); informativa: https://semistore.it/privacy/";
 async function pleskCfg(env) { const c = await segreto(env, 'plesk'); if (!c) throw Object.assign(new Error('Plesk non collegato'), { s: 400 }); return c; }
 // collega (o ricollega) in app una casella di Plesk con la password data
 async function collegaDaPlesk(env, d, cfg, email, pass, nome, soloSeOk) {
@@ -143,6 +143,13 @@ export async function onRequest({ request, env, params }) {
       await dc.batch([dc.prepare("UPDATE pmail SET casella='info', per=? WHERE casella=?").bind(`${ind}@${DOMINIO}`, ind), dc.prepare('DELETE FROM pcaselle WHERE indirizzo=?').bind(ind)]);
       return json({ ok: true });
     }
+    if (p === 'programmate' && m === 'GET') {
+      await eseguiProg(env, 5).catch(() => {});
+      return json({ email: await elencoProg(env, { cli: g('cli'), tutte: g('tutte') === '1' }) });
+    }
+    if (p === 'programmate' && m === 'POST') {
+      try { return json(await cambiaProg(env, String(body.id || ''), body.azione, body.quando)); } catch (e) { return json({ error: e.message }, e.s || 500); }
+    }
     const cid = String(g('c') || body.c || '');
     if (cid.startsWith('cf-')) {
       const dc = await cdb(env); const ind = cid.slice(3);
@@ -193,19 +200,17 @@ export async function onRequest({ request, env, params }) {
         return json({ ok: true });
       }
       if (p === 'invia' && m === 'POST') {
-        const a = indirizzi(body.a), cc2 = indirizzi(body.cc);
-        if (!a.length) return json({ error: 'scrivi almeno un destinatario' }, 400);
-        const allegati = (body.allegati || []).slice(0, 10);
-        if (allegati.reduce((s2, x) => s2 + (x.b64 || '').length * 0.75, 0) > 15e6) return json({ error: 'allegati troppo grandi (max 15 MB in tutto)' }, 413);
-        const firma = cc.firma || FIRMA;
-        const testo = String(body.testo || '') + (firma ? '\n\n-- \n' + firma : '') + (body.citazione ? '\n\n' + String(body.citazione).split('\n').map((l) => '> ' + l).join('\n') : '');
-        const html = testoInHtml(String(body.testo || '')) + (firma ? `<br><div style="font-family:Arial,sans-serif;font-size:12px;color:#555;border-top:1px solid #ddd;padding-top:8px;margin-top:8px">${testoInHtml(firma).replace(/font-size:14px/, 'font-size:12px')}</div>` : '') +
-          (body.citazione ? `<br><blockquote style="margin:0 0 0 .8ex;border-left:2px solid #ccc;padding-left:1ex;color:#555">${testoInHtml(String(body.citazione))}</blockquote>` : '');
-        const rif = body.rispondi?.messageId ? { 'In-Reply-To': body.rispondi.messageId, References: [body.rispondi.riferimenti, body.rispondi.messageId].filter(Boolean).join(' ') } : {};
-        const r = await inviaResend(env, { da: { nome: cc.nome, email: `${ind}@${DOMINIO}` }, a, cc: cc2, oggetto: String(body.oggetto || ''), testo, html, intestazioni: rif, allegati });
-        await salvaInviata(dc, { casella: ind, a, cc: cc2, oggetto: String(body.oggetto || ''), testo, html, mid: r.mid, inReplyTo: rif['In-Reply-To'] || '', riferimenti: rif.References || '', allegati });
-        if (body.rispondi?.uid) await dc.prepare('UPDATE pmail SET risposto=1 WHERE id=?').bind(String(body.rispondi.uid)).run();
-        return json({ ok: true, copia: 'salvata in Inviati' });
+        const quando = Number(body.quando) || 0;
+        if (quando > Date.now() + 60000) {
+          if (!indirizzi(body.a).length) return json({ error: 'scrivi almeno un destinatario' }, 400);
+          if ((body.allegati || []).reduce((s2, x) => s2 + (x.b64 || '').length * 0.75, 0) > 15e6) return json({ error: 'allegati troppo grandi (max 15 MB in tutto)' }, 413);
+          const id = await registra(env, { ind, body, quando, chi: io.nome || io.email, stato: 'attesa' });
+          return json({ ok: true, programmata: true, id, quando });
+        }
+        try { const r = await inviaDaCasella(env, dc, ind, body);
+          if (body.rif) await registra(env, { ind, body: { ...body, allegati: body.allegati }, quando: Date.now(), chi: io.nome || io.email, stato: 'inviata' }).catch(() => {});
+          return json(r); }
+        catch (e) { return json({ error: e.message }, e.s || 500); }
       }
       return json({ error: 'non trovato' }, 404);
     }
