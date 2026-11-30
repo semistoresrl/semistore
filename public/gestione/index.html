@@ -2126,7 +2126,7 @@ function openSyncGar(){
 function bindView(){
   const m=$("#main");
   m.querySelectorAll("[data-cons]").forEach(b=>b.onclick=()=>wizScaffale(b.dataset.cons));
-  const acts={aggDanea:()=>openAggDanea(),impArch:()=>openImportArchivio(),ttInv:()=>ttInvio(false),ttRip:()=>ttInvio(true),ttAgg:()=>ttAggiorna(false),pCaselle:()=>gestisciCaselle(),pAgg:()=>{ delete PO.liste[pChiave()]; caricaCartelle(true); caricaCaselle(true); render(); },pScrivi:()=>scriviEmail(),pAltre:()=>caricaElenco(true),nuovoPrev:()=>openPreventivo(null),nuovoNol:()=>openNoleggio(null),nuovaConsegna:()=>wizScaffale("nuovo"),docConsegna:()=>wizScaffale("nuovo"),nuovoUtente:()=>openUtente(),impSbd:()=>openImportSbd(),impFatt:()=>openImportFatture(),impCli:()=>openImportClienti(),impStoArt:()=>openImportStoricoArt(),impSto:()=>openImportStorico(),esporta:()=>openEsporta(),affCfg:()=>openAffCfg(),azzera:()=>openAzzera(),controllo:()=>openControllo(),regAgg:()=>{S.regDati=null;render()},esportaTutto:()=>esportaTutto(),invia:()=>wizInvia(),newOrd:()=>openOrdine(),impOrd:openImportOrdini,evadi:()=>openEvadi(),spImp:()=>openSpedImpost(),distinta:()=>stampaDistinta(),spTrk:()=>openTracking(),spAgg:()=>spImporta(true),newReso:()=>openReso(),newSconto:()=>openSconto(),offerta:openOfferta,expOrd:exportOrdini,expGiac:exportGiacenze,photos:applyPhotos,new:()=>openTicket(),newric:()=>openRic(),import:openImport,newreq:openReq,savecfg:saveCfg,seed:seedInventory,export:exportCatalog,pubAll:()=>bulkPub(true),unpubAll:()=>bulkPub(false)};
+  const acts={aggDanea:()=>openAggDanea(),impArch:()=>openImportArchivio(),ttInv:()=>ttInvio(false),ttRip:()=>ttInvio(true),ttAgg:()=>ttAggiorna(false),pCaselle:()=>gestisciCaselle(),pAgg:()=>{ delete PO.liste[pChiave()]; caricaCartelle(true); caricaCaselle(true); render(); },pScrivi:()=>scriviEmail(),pAltre:()=>caricaElenco(true),nuovoPrev:()=>openPreventivo(null),nuovoNol:()=>openNoleggio(null),nuovaConsegna:()=>wizScaffale("nuovo"),docConsegna:()=>wizScaffale("nuovo"),nuovoUtente:()=>openUtente(),impSbd:()=>openImportSbd(),impFatt:()=>openImportFatture(),impCli:()=>openImportClienti(),impStoArt:()=>openImportStoricoArt(),impSto:()=>openImportStorico(),esporta:()=>openEsporta(),affCfg:()=>openAffCfg(),azzera:()=>openAzzera(),controllo:()=>openControllo(),regAgg:()=>{S.regDati=null;render()},esportaTutto:()=>esportaTutto(),invia:()=>wizInvia(),newOrd:()=>openOrdine(),impOrd:openImportOrdini,evadi:()=>openEvadi(),spImp:()=>openSpedImpost(),distinta:()=>stampaDistinta(),spTrk:()=>openTracking(),spAgg:()=>spImporta(true),newReso:()=>openReso(),newSconto:()=>openSconto(),offerta:openOfferta,expOrd:exportOrdini,danXml:()=>openDaneaXml(),expGiac:exportGiacenze,photos:applyPhotos,new:()=>openTicket(),newric:()=>openRic(),import:openImport,newreq:openReq,savecfg:saveCfg,seed:seedInventory,export:exportCatalog,pubAll:()=>bulkPub(true),unpubAll:()=>bulkPub(false)};
   m.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{ if(!S.canWrite&&/^new/.test(b.dataset.act)){toast("Non hai i permessi per modificare");return} acts[b.dataset.act]?.(); });
   bindNuovo(); bindFacile(); bindSito(); bindRichieste(); bindPosta();
   m.querySelectorAll("[data-open]").forEach(el=>el.onclick=()=>openTicket(S.tickets.find(t=>t.id===el.dataset.open)));
@@ -2881,7 +2881,8 @@ function openFatturaOrdine(o){
    <div class="banner">La fattura elettronica per ora si emette <b>in Danea</b>: scarica le righe e copiale nel documento. Quando sarà attivo il collegamento Openapi partirà direttamente da qui.</div>
    <div class="f" style="margin-top:12px"><label class="fl">Numero fattura<input id="fNum" value="${esc(F.numero||"")}" placeholder="es. 245"></label><label class="fl">Data fattura<input id="fDat" type="date" value="${esc(F.data||new Date().toISOString().slice(0,10))}"></label></div>
   </div>
-  <div class="mf"><button class="btn" data-close>Chiudi</button><button class="btn" id="fCsv">⬇ Righe per Danea (CSV)</button><span class="sp"></span><button class="btn pri edit-only" id="fOk">${ic("check")}Segna come fatturato</button></div>`);
+  <div class="mf"><button class="btn" data-close>Chiudi</button><button class="btn" id="fXml">⬇ File per Danea (XML)</button><button class="btn" id="fCsv">⬇ Righe per Danea (CSV)</button><span class="sp"></span><button class="btn pri edit-only" id="fOk">${ic("check")}Segna come fatturato</button></div>`);
+  $("#fXml").onclick=()=>scaricaDaneaXml([ordineDanea(o,"I")],`danea-fattura-${o.num||"ordine"}.xml`);
   $("#fCsv").onclick=()=>{ const rows=[["Cod.","Descrizione","Q.tà","Prezzo netto (IVA esclusa)","IVA %"],...righe.map(r=>[r.codice,r.descr,r.qty,String(r.ex).replace(".",","),"22"])];
     if(t.sc) rows.push(["","Sconto",1,String(-r2(t.sc/1.22)).replace(".",","),"22"]);
     saveFile(`fattura-${o.num||"ordine"}.csv`,"﻿"+rows.map(r=>r.map(csvCell).join(";")).join("\r\n")); };
@@ -3650,7 +3651,7 @@ function vOrdini(){
   if(SUL_SITO) setTimeout(()=>spImporta(),300);
   const dsp=daSpedire(), dcf=spDaConfermare(), prn=spPronti();
   return header("Ordini online","Sito, TikTok Shop, eBay, Amazon, Leroy Merlin, WhatsApp, telefono e negozio in un'unica lista",
-    `<button class="btn pri big edit-only" data-act="evadi">${ic("truck")}Evadi e stampa${dsp.length?` <b class="fbg" style="position:static;margin-left:4px;font-size:13px;padding:1px 8px;min-width:0">${dsp.length}</b>`:""}</button>${prn.length?`<button class="btn" data-act="distinta">${ic("clipboard")}Distinta corriere (${prn.length})</button>`:""}<button class="btn" data-act="spAgg" title="Leggi i nuovi ordini da eBay, Amazon e dagli altri marketplace">${ic("swap")}Aggiorna marketplace</button><button class="btn" data-act="impOrd">${ic("up")}Importa ordini</button><button class="btn edit-only" data-act="newOrd">${ic("plus")}Nuovo ordine</button><button class="btn" data-act="spImp" title="Marketplace e corriere">${ic("cog")}</button>`)+
+    `<button class="btn pri big edit-only" data-act="evadi">${ic("truck")}Evadi e stampa${dsp.length?` <b class="fbg" style="position:static;margin-left:4px;font-size:13px;padding:1px 8px;min-width:0">${dsp.length}</b>`:""}</button>${prn.length?`<button class="btn" data-act="distinta">${ic("clipboard")}Distinta corriere (${prn.length})</button>`:""}<button class="btn" data-act="danXml" title="File Easyfatt-Xml da importare in Danea (Documenti → Importa)">⬇ Per Danea</button><button class="btn" data-act="spAgg" title="Leggi i nuovi ordini da eBay, Amazon e dagli altri marketplace">${ic("swap")}Aggiorna marketplace</button><button class="btn" data-act="impOrd">${ic("up")}Importa ordini</button><button class="btn edit-only" data-act="newOrd">${ic("plus")}Nuovo ordine</button><button class="btn" data-act="spImp" title="Marketplace e corriere">${ic("cog")}</button>`)+
   (dsp.length?`<div class="banner">${ic("truck")} <b>${dsp.length} ${dsp.length===1?"ordine da spedire":"ordini da spedire"}</b> (${[...new Set(dsp.map(o=>CANALI[o.canale]||o.canale||"Sito"))].join(", ")}): premi <b>“Evadi e stampa”</b> e li evado tutti sui loro marketplace con un'unica stampa di etichette.</div>`:"")+
   (dcf.length?`<div class="banner">${ic("barcode")} <b>${dcf.length} ${dcf.length===1?"etichetta":"etichette"} senza tracking</b>: <button class="btn sm" data-act="spTrk">Scrivi i tracking</button></div>`:"")+
   (dacf.length?`<div class="banner">${ic("clock")} <b>${dacf.length} ${dacf.length===1?"ordine da confermare":"ordini da confermare"}</b>: sul sito i prodotti sono “su conferma”, il cliente va avvisato entro 1 giorno lavorativo (disponibile → conferma, non disponibile → rimborso).</div>`:"")+
@@ -4043,6 +4044,53 @@ function openImportOrdini(){
     const lst=[...S.ordiniWeb]; let n=0;
     const ok=await write(async()=>{ for(const o of res.nuovi.sort((a,b)=>a.at-b.at)){ const num=nextCode(lst,"W"); const d=clean({...o,num,storico:[{at:Date.now(),stato:o.stato,by:"import"}],importatoAt:Date.now()}); delete d.totImp; lst.push(d); await S.db.collection("ordiniWeb").add(d); n++; b.textContent=`Importo… ${n}/${res.nuovi.length}`; } },`${res.nuovi.length} ordini importati`);
     if(ok){ closeModal(); location.hash="ordini"; } else b.disabled=false; };
+}
+// ---- File Easyfatt-Xml per importare i documenti in Danea (Documenti → Utilità/Importa → Easyfatt-Xml) ----
+// tracciato: danea.it/software/easyfatt/xml/documenti — prezzi IVA inclusa (PricesIncludeVat), spese di spedizione come CostAmount
+const xE=v=>String(v??"").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const xN=v=>String(Math.round((Number(v)||0)*1e4)/1e4);
+const xT=(t,v)=>v===undefined||v===null||v===""?"":`      <${t}>${xE(v)}</${t}>\n`;
+const IVA22=`<VatCode Perc="22" Class="Imponibile" Description="Aliquota 22%">22</VatCode>`;
+function easyfattXml(docs){
+  const d=docs.map(x=>{ let t=`    <Document>\n`+xT("DocumentType",x.tipo||"I")+xT("Date",x.data)+xT("Number",x.numero);
+    const c=x.cli||{};
+    t+=xT("CustomerCode",c.codice)+xT("CustomerName",c.nome)+xT("CustomerAddress",c.ind)+xT("CustomerPostcode",c.cap)+xT("CustomerCity",c.citta)+xT("CustomerProvince",(c.prov||"").toUpperCase().slice(0,2))+xT("CustomerCountry",c.paese||"Italia")
+      +xT("CustomerFiscalCode",c.cf)+xT("CustomerVatCode",c.piva)+xT("CustomerEInvoiceDestCode",c.sdi)+xT("CustomerTel",c.tel)+xT("CustomerEmail",c.email)+xT("CustomerPec",c.pec);
+    t+=xT("TrackingNumber",x.tracking)+xT("Carrier",x.corriere)+xT("InternalComment",x.nota)+xT("DocReference",x.rif);
+    if(x.spese) t+=xT("CostDescription",x.speseDescr||"Spese di spedizione")+`      <CostVatCode Perc="22" Class="Imponibile" Description="Aliquota 22%">22</CostVatCode>\n`+xT("CostAmount",xN(x.spese));
+    t+=xT("PricesIncludeVat",x.ivato?"true":"false")+xT("PaymentName",x.pagamento);
+    t+=`      <Rows>\n`+(x.righe||[]).map(r=>`        <Row>\n`+(r.codice?`          <Code>${xE(r.codice)}</Code>\n`:"")+`          <Description>${xE(r.descr||"")}</Description>\n`+(r.qty!=null?`          <Qty>${xN(r.qty)}</Qty>\n          <Um>pz</Um>\n`:"")+(r.prezzo!=null?`          <Price>${xN(r.prezzo)}</Price>\n          ${IVA22}\n`:"")+`          <Stock>${r.stock===false?"false":"true"}</Stock>\n        </Row>\n`).join("")+`      </Rows>\n`;
+    if(x.pagato!=null) t+=`      <Payments>\n        <Payment>\n          <Advance>false</Advance>\n          <Date>${xE(x.data)}</Date>\n          <Amount>${xN(x.pagato)}</Amount>\n          <Paid>true</Paid>\n        </Payment>\n      </Payments>\n`;
+    return t+`    </Document>\n`; }).join("");
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<EasyfattDocuments AppVersion="2" Creator="Semi Gestione" CreatorUrl="https://semistore.it">\n  <Company>\n    <Name>SE.M.I. S.R.L.</Name>\n    <Address>Via Centro Direzionale Isola E7</Address>\n    <Postcode>80143</Postcode>\n    <City>Napoli</City>\n    <Province>NA</Province>\n    <Country>Italia</Country>\n    <FiscalCode>07149740636</FiscalCode>\n    <VatCode>07149740636</VatCode>\n    <Tel>081 553 6604</Tel>\n    <Email>info@semistore.it</Email>\n    <HomePage>semistore.it</HomePage>\n  </Company>\n  <Documents>\n${d}  </Documents>\n</EasyfattDocuments>\n`;
+}
+// ordine online → documento Danea: fattura se c'è la P.IVA (o è stata chiesta), altrimenti vendita al banco (corrispettivo)
+function ordineDanea(o,tipo){
+  const cli=o.cliId?S.clienti.get(o.cliId):null, t=ordTot(o), piva=o.piva||o.extra?.piva||cli?.piva||"";
+  const righe=(o.righe||[]).filter(r=>r.codice||r.descr).map(r=>({codice:r.codice||"",descr:r.descr||r.codice||"",qty:Number(r.qty)||1,prezzo:Number(r.prezzo)||0}));
+  if(t.sc) righe.push({codice:"",descr:"Sconto"+(o.codiceSconto?" "+o.codiceSconto:""),qty:1,prezzo:-t.sc,stock:false});
+  const az=o.extra?.fatturaRichiesta&&o.cliente; // dal sito: il nome è già la ragione sociale se chiede fattura
+  return { tipo:tipo||(piva||az?"I":"B"), data:new Date(o.fattura?.data||o.at||Date.now()).toISOString().slice(0,10), numero:o.fattura?.numero||"",
+    cli:{ codice:cli?.codice||"", nome:o.cliente||cli?.nome||"", ind:o.ind||cli?.ind||"", cap:o.cap||cli?.cap||"", citta:o.citta||cli?.citta||"", prov:o.prov||cli?.prov||"", piva, cf:cli?.cf||o.extra?.cf||"", sdi:o.extra?.sdi||cli?.sdi||"", pec:o.extra?.pec||cli?.pec||"", tel:o.tel||cli?.tel||"", email:o.email||cli?.email||"" },
+    righe, spese:t.sp, ivato:true, pagato:o.pagato===false?null:t.tot, tracking:o.evaso?.tracking||"", corriere:o.evaso?.corriere||"",
+    rif:`Ordine ${o.num||""} ${CANALI[o.canale]||o.canale||"Sito"}${o.rif?" rif. "+o.rif:""}`.trim(), nota:o.note||"" };
+}
+function scaricaDaneaXml(docs,nome){ const blob=new Blob([easyfattXml(docs)],{type:"application/xml"}); const u=URL.createObjectURL(blob), a=document.createElement("a"); a.href=u; a.download=nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),60000); }
+function openDaneaXml(){
+  const oggi=new Date(), da=new Date(oggi.getFullYear(),oggi.getMonth(),1).toISOString().slice(0,10);
+  openModal(`<div class="mh"><h2>Ordini online → Danea</h2><span class="sp"></span><button class="x" data-close>×</button></div>
+  <div class="mb"><p style="margin-top:0">Prepara un file <b>Easyfatt-Xml</b> con gli ordini scelti. In Danea: <b>Documenti → Utilità → Importa documenti (Easyfatt-Xml)</b> e scegli il file. Ordini con P.IVA come <b>fattura</b>, gli altri come <b>vendita al banco</b> (puoi cambiarlo qui sotto).</p>
+   <div class="f"><label class="fl">Dal<input type="date" id="dxDa" value="${da}"></label><label class="fl">Al<input type="date" id="dxA" value="${oggi.toISOString().slice(0,10)}"></label>
+   <label class="fl">Tipo documento<select id="dxTipo"><option value="">Automatico (fattura se c'è P.IVA)</option><option value="I">Tutti fatture</option><option value="B">Tutti vendita al banco</option><option value="C">Tutti ordini cliente</option><option value="D">Tutti DDT</option></select></label>
+   <label class="fl">Quali<select id="dxQ"><option value="nf">Solo non ancora fatturati</option><option value="tutti">Tutti</option></select></label></div>
+   <div id="dxL" class="sub" style="margin-top:8px"></div></div>
+  <div class="mf"><button class="btn" data-close>Chiudi</button><span class="sp"></span><button class="btn pri" id="dxGo">⬇ Scarica file per Danea</button></div>`);
+  const sel=()=>{ const a=Date.parse($("#dxDa").value), b=Date.parse($("#dxA").value)+864e5, nf=$("#dxQ").value==="nf";
+    return S.ordiniWeb.filter(o=>o.stato!=="Annullato"&&(o.at||0)>=a&&(o.at||0)<b&&(!nf||!o.fattura?.numero)).sort((x,y)=>(x.at||0)-(y.at||0)); };
+  const draw=()=>{ const l=sel(); $("#dxL").innerHTML=l.length?`<b>${l.length} ordini</b>: `+l.slice(0,30).map(o=>`${esc(o.num||"")} ${esc(o.cliente||"")} (${eur(ordTot(o).tot)})`).join(" · ")+(l.length>30?" …":""):"Nessun ordine nel periodo."; };
+  ["dxDa","dxA","dxQ"].forEach(i=>$("#"+i).onchange=draw); draw();
+  $("#dxGo").onclick=()=>{ const l=sel(); if(!l.length){ toast("Nessun ordine da esportare"); return; } const tipo=$("#dxTipo").value;
+    scaricaDaneaXml(l.map(o=>ordineDanea(o,tipo)),`danea-ordini-${$("#dxDa").value}_${$("#dxA").value}.xml`); toast(l.length+" ordini nel file per Danea"); };
 }
 async function exportOrdini(){
   const rows=[["Numero","Data","Canale","Rif. esterno","Stato","Cliente","Telefono","Email","Indirizzo","CAP","Città","Prov.","Consegna","Codice","Descrizione","Q.tà","Prezzo","Sconto ordine","Spedizione","Totale ordine","Pagato","Metodo","Codice sconto"]];
@@ -5532,7 +5580,7 @@ function bindArchivio(){ const A=S.ar; const i=$("#arq"); if(!i) return;
 function apriArchivioCliente(c){ S.ar=S.ar||{q:"",k:"",anno:"",cli:"",docs:[],n:0}; Object.assign(S.ar,{cli:c.id||"",cliNome:c.nome,q:c.id?"":c.nome,k:"",anno:"",docs:[],fatto:0}); try{ closeModal(); }catch(e){} if(location.hash!=="#archivio") location.hash="#archivio"; else render(); }
 // ---- Scarica e invia i documenti (fatture, DDT, note, riparazioni): PDF, email, WhatsApp, condividi ----
 // PDF «copia di cortesia» dai dati dell'archivio; l'originale fiscale delle fatture resta quello elettronico (SdI)
-function docShareBar(p){ return `<button class="btn" id="${p}Pdf">${ic("down")}Scarica PDF</button><button class="btn" id="${p}Mail">${ic("send")}Email</button><button class="btn" id="${p}Wa">WhatsApp</button>${navigator.share?`<button class="btn" id="${p}Sh">Condividi</button>`:""}`; }
+function docShareBar(p){ return `<button class="btn" id="${p}Xml">⬇ Danea XML</button><button class="btn" id="${p}Pdf">${ic("down")}Scarica PDF</button><button class="btn" id="${p}Mail">${ic("send")}Email</button><button class="btn" id="${p}Wa">WhatsApp</button>${navigator.share?`<button class="btn" id="${p}Sh">Condividi</button>`:""}`; }
 const docNome=x=>`${arTipo(x.k)[1]} ${x.n} del ${arFd(x.d)}`;
 const docFile=(docs)=>(docs.length===1?`${arTipo(docs[0].k)[1]}_${docs[0].n}_${String(docs[0].d||"").slice(0,10)}`:`Documenti_${(docs[0].nm||"cliente")}`).replace(/[^\w\-]+/g,"_")+".pdf";
 async function docDaneaPdf(docs,soldi){
@@ -5574,6 +5622,8 @@ function bindDocShare(p,docs,soldi,c,carica){
   const titolo=d=>d.length===1?docNome(d[0]):`${d.length} documenti`;
   const testo=d=>`Buongiorno${c?.nome?" "+c.nome:""},\nin allegato ${d.length===1?"la copia di "+docNome(d[0]).replace(/^(\w)/,m=>m.toLowerCase()):"i documenti richiesti"}.\n\nCordiali saluti`;
   btn("Pdf",async()=>{ const r=await prendi(); scarica(r.blob,r.nome); });
+  btn("Xml",async()=>{ const d=carica?await carica():docs; if(!d.length) throw new Error("Nessun documento");
+    scaricaDaneaXml(d.map(x=>({tipo:x.k==="G"?"G":x.k==="N"?"N":x.k==="D"?"D":"I",data:String(x.d||"").slice(0,10),numero:x.n,cli:{nome:x.nm,piva:x.pi},righe:(x.r||[]).map(q=>({codice:q[0]||"",descr:q[1]||"",qty:q[2]!=null&&q[2]!==""?Number(q[2]):null,prezzo:soldi&&q[3]?Number(q[3]):null})),ivato:false,pagamento:"",rif:x.acc||"",nota:x.note||""})),docFile(d).replace(/\.pdf$/,".xml")); });
   btn("Mail",async()=>{ const r=await prendi(); const u=URL.createObjectURL(r.blob); await scriviEmail({a:c?.email||"",oggetto:`${titolo(r.d)} - SE.M.I. S.R.L.`,testo:testo(r.d),allegatiDa:[{url:u,nome:r.nome,tipo:"application/pdf"}]}); });
   const condividi=async r=>{ const f=new File([r.blob],r.nome,{type:"application/pdf"}); if(navigator.canShare&&navigator.canShare({files:[f]})){ await navigator.share({files:[f],title:titolo(r.d),text:testo(r.d)}).catch(()=>{}); return true; } return false; };
   btn("Sh",async()=>{ const r=await prendi(); if(!await condividi(r)) scarica(r.blob,r.nome); });
