@@ -5037,7 +5037,9 @@ async function emailFatture(c,lista,tipo,storico){
       :`dai nostri controlli le seguenti fatture non risultano ancora pagate:\n\n${lista.map(f=>`- fattura ${nf1(f)}: ${fEur(f.tot)}, scaduta il ${fmtG(f.ultima)}`).join("\n")}\n\nTotale: ${fEur(lista.reduce((s,f)=>s+f.tot,0))}`)+
       `\n\nLe chiediamo di provvedere al saldo al più presto${gia?" e comunque entro 7 giorni":""}. Se ha già pagato, ci invii per favore la ricevuta rispondendo a questa email e non tenga conto di questo sollecito.\n\nIn allegato ${uno?"la copia della fattura":"le copie delle fatture"}.\n\nPer qualsiasi chiarimento può rispondere a questa email o chiamarci allo 081 553 6604.\n\nCordiali saluti\nAmministrazione SE.M.I. S.R.L.`;
   }
-  await scriviEmail({titolo:tipo==="avviso"?"Avviso di scadenza":"Sollecito di pagamento",da,a:c.email||c.pec||"",oggetto,testo,quando,allegatiDa:allegati,rif:{tipo,cli:c.id,docs:lista.map(f=>f.d.id),nums:lista.map(f=>fNum(f.d.num,f.d.data))},dopo:()=>setTimeout(()=>fattureCliente(c),400)});
+  await scriviEmail({titolo:tipo==="avviso"?"Avviso di scadenza":"Sollecito di pagamento",da,a:c.email||c.pec||"",oggetto,testo,quando,allegatiDa:allegati,rif:{tipo,cli:c.id,docs:lista.map(f=>f.d.id),nums:lista.map(f=>fNum(f.d.num,f.d.data))},dopo:(r,aVal)=>{ const em=String(aVal||"").split(/[,;\s]+/).find(x=>/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(x));
+    if(em&&!c.email&&!c.pec&&c.id){ c.email=em; S.db.doc("clienti/"+cliChunk(c.id)).merge({items:{[c.id]:{email:em,updatedAt:Date.now()}}}).then(()=>toast("Email salvata nella scheda del cliente")).catch(()=>{}); }
+    setTimeout(()=>fattureCliente(c),400); }});
   if(!c.email&&!c.pec) toast("Il cliente non ha email in anagrafica: scrivila nel campo A");
 }
 async function scriviEmail(o={}){
@@ -5068,9 +5070,9 @@ async function scriviEmail(o={}){
   $("#wFi").onchange=async()=>{ for(const f of $("#wFi").files){ if(allegati.reduce((s,x)=>s+x.dim,0)+f.size>15e6){ toast("Massimo 15 MB di allegati"); break; } allegati.push({nome:f.name,tipo:f.type||"application/octet-stream",b64:await aB64(f),dim:f.size}); } $("#wFi").value=""; draw(); };
   if(!o.a) setTimeout(()=>$("#wA")?.focus(),80); else setTimeout(()=>{ const t=$("#wTx"); if(t){ t.focus(); t.setSelectionRange(0,0); } },80);
   $("#wGo").onclick=async()=>{ const b=$("#wGo"); if(!$("#wA").value.trim()){ toast("Scrivi il destinatario"); return; } if(!$("#wOg").value.trim()&&b.dataset.sure!=="1"){ b.dataset.sure="1"; b.innerHTML="Senza oggetto? Tocca di nuovo"; return; }
-    const quando=qMs(); b.disabled=true; b.innerHTML=quando?"Programmo…":"Invio…";
+    const quando=qMs(), aVal=$("#wA").value; b.disabled=true; b.innerHTML=quando?"Programmo…":"Invio…";
     try{ const c=$("#wDa").value; const r=await pPost("invia",{c,a:$("#wA").value,cc:$("#wCc").value,oggetto:$("#wOg").value,testo:$("#wTx").value,citazione:o.citazione||"",rispondi:o.rispondi&&c===PO.c?o.rispondi:null,allegati:allegati.map(({nome,tipo,b64})=>({nome,tipo,b64})),quando:quando||undefined,rif:o.rif||undefined});
-      toast(r.programmata?"Programmata ✓ partirà "+quandoTesto(r.quando):"Inviata ✓ "+(r.copia||"")); closeModal(); PO.prog=null; if(o.dopo) try{ o.dopo(r); }catch(e){} Object.keys(PO.liste).forEach(k=>{ if(k.startsWith(c+"|")) delete PO.liste[k]; }); caricaCartelle(true); render(); }
+      toast(r.programmata?"Programmata ✓ partirà "+quandoTesto(r.quando):"Inviata ✓ "+(r.copia||"")); closeModal(); PO.prog=null; if(o.dopo) try{ o.dopo(r,aVal); }catch(e){} Object.keys(PO.liste).forEach(k=>{ if(k.startsWith(c+"|")) delete PO.liste[k]; }); caricaCartelle(true); render(); }
     catch(e){ b.disabled=false; b.innerHTML=qMs()?ic("clock")+"Programma":ic("send")+"Invia"; toast("Non inviata: "+e.message); } };
 }
 /* ---------- EMAIL PROGRAMMATE (30/11) ---------- */
