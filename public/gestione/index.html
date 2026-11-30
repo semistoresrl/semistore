@@ -4070,22 +4070,22 @@ function ordineDanea(o,tipo){
   const righe=(o.righe||[]).filter(r=>r.codice||r.descr).map(r=>({codice:r.codice||"",descr:r.descr||r.codice||"",qty:Number(r.qty)||1,prezzo:Number(r.prezzo)||0}));
   if(t.sc) righe.push({codice:"",descr:"Sconto"+(o.codiceSconto?" "+o.codiceSconto:""),qty:1,prezzo:-t.sc,stock:false});
   const az=o.extra?.fatturaRichiesta&&o.cliente; // dal sito: il nome è già la ragione sociale se chiede fattura
-  return { tipo:tipo||(piva||az?"I":"B"), data:new Date(o.fattura?.data||o.at||Date.now()).toISOString().slice(0,10), numero:o.fattura?.numero||"",
+  return { tipo:tipo||(piva||az?"I":"B"), data:o.fattura?.data||(d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`)(new Date(o.at||Date.now())), numero:o.fattura?.numero||"",
     cli:{ codice:cli?.codice||"", nome:o.cliente||cli?.nome||"", ind:o.ind||cli?.ind||"", cap:o.cap||cli?.cap||"", citta:o.citta||cli?.citta||"", prov:o.prov||cli?.prov||"", piva, cf:cli?.cf||o.extra?.cf||"", sdi:o.extra?.sdi||cli?.sdi||"", pec:o.extra?.pec||cli?.pec||"", tel:o.tel||cli?.tel||"", email:o.email||cli?.email||"" },
     righe, spese:t.sp, ivato:true, pagato:o.pagato===false?null:t.tot, tracking:o.evaso?.tracking||"", corriere:o.evaso?.corriere||"",
     rif:`Ordine ${o.num||""} ${CANALI[o.canale]||o.canale||"Sito"}${o.rif?" rif. "+o.rif:""}`.trim(), nota:o.note||"" };
 }
 function scaricaDaneaXml(docs,nome){ const blob=new Blob([easyfattXml(docs)],{type:"application/xml"}); const u=URL.createObjectURL(blob), a=document.createElement("a"); a.href=u; a.download=nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),60000); }
 function openDaneaXml(){
-  const oggi=new Date(), da=new Date(oggi.getFullYear(),oggi.getMonth(),1).toISOString().slice(0,10);
+  const oggi=new Date(), loc=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`, da=loc(new Date(oggi.getFullYear(),oggi.getMonth(),1));
   openModal(`<div class="mh"><h2>Ordini online → Danea</h2><span class="sp"></span><button class="x" data-close>×</button></div>
   <div class="mb"><p style="margin-top:0">Prepara un file <b>Easyfatt-Xml</b> con gli ordini scelti. In Danea: <b>Documenti → Utilità → Importa documenti (Easyfatt-Xml)</b> e scegli il file. Ordini con P.IVA come <b>fattura</b>, gli altri come <b>vendita al banco</b> (puoi cambiarlo qui sotto).</p>
-   <div class="f"><label class="fl">Dal<input type="date" id="dxDa" value="${da}"></label><label class="fl">Al<input type="date" id="dxA" value="${oggi.toISOString().slice(0,10)}"></label>
+   <div class="f"><label class="fl">Dal<input type="date" id="dxDa" value="${da}"></label><label class="fl">Al<input type="date" id="dxA" value="${loc(oggi)}"></label>
    <label class="fl">Tipo documento<select id="dxTipo"><option value="">Automatico (fattura se c'è P.IVA)</option><option value="I">Tutti fatture</option><option value="B">Tutti vendita al banco</option><option value="C">Tutti ordini cliente</option><option value="D">Tutti DDT</option></select></label>
    <label class="fl">Quali<select id="dxQ"><option value="nf">Solo non ancora fatturati</option><option value="tutti">Tutti</option></select></label></div>
    <div id="dxL" class="sub" style="margin-top:8px"></div></div>
   <div class="mf"><button class="btn" data-close>Chiudi</button><span class="sp"></span><button class="btn pri" id="dxGo">⬇ Scarica file per Danea</button></div>`);
-  const sel=()=>{ const a=Date.parse($("#dxDa").value), b=Date.parse($("#dxA").value)+864e5, nf=$("#dxQ").value==="nf";
+  const sel=()=>{ const a=new Date($("#dxDa").value+"T00:00").getTime(), b=new Date($("#dxA").value+"T00:00").getTime()+864e5, nf=$("#dxQ").value==="nf";
     return S.ordiniWeb.filter(o=>o.stato!=="Annullato"&&(o.at||0)>=a&&(o.at||0)<b&&(!nf||!o.fattura?.numero)).sort((x,y)=>(x.at||0)-(y.at||0)); };
   const draw=()=>{ const l=sel(); $("#dxL").innerHTML=l.length?`<b>${l.length} ordini</b>: `+l.slice(0,30).map(o=>`${esc(o.num||"")} ${esc(o.cliente||"")} (${eur(ordTot(o).tot)})`).join(" · ")+(l.length>30?" …":""):"Nessun ordine nel periodo."; };
   ["dxDa","dxA","dxQ"].forEach(i=>$("#"+i).onchange=draw); draw();
