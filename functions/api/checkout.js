@@ -3,6 +3,7 @@
 // Variabili in Cloudflare Pages: STRIPE_SECRET_KEY (obbligatoria).
 import prodotti from '../../src/data/prodotti.json';
 import { SITO } from '../../src/data/sito.js';
+import { pesoSped, costoSpedizione, CORRIERE } from '../../src/data/spedizione.js';
 import { cliente as clienteDi } from '../_lib/clienti.js';
 import { perCodice, disponibile, prenota } from '../_lib/buoni.js';
 
@@ -152,10 +153,11 @@ export async function onRequestPost({ request, env }) {
     f.set('shipping_options[0][shipping_rate_data][fixed_amount][amount]', '0');
     f.set('shipping_options[0][shipping_rate_data][fixed_amount][currency]', 'eur');
   } else {
-    const costo = sub >= SITO.spedizione.gratisDa ? 0 : SITO.spedizione.costo;
+    const kg = items.reduce((t, { p, q }) => t + pesoSped(p) * q, 0);
+    const costo = costoSpedizione(kg, sub);
     f.set('shipping_address_collection[allowed_countries][0]', 'IT');
     f.set('shipping_options[0][shipping_rate_data][type]', 'fixed_amount');
-    f.set('shipping_options[0][shipping_rate_data][display_name]', costo ? 'Spedizione corriere' : 'Spedizione gratuita');
+    f.set('shipping_options[0][shipping_rate_data][display_name]', costo ? `Spedizione ${CORRIERE}` : `Spedizione gratuita (${CORRIERE})`);
     f.set('shipping_options[0][shipping_rate_data][fixed_amount][amount]', String(costo));
     f.set('shipping_options[0][shipping_rate_data][fixed_amount][currency]', 'eur');
     f.set('shipping_options[0][shipping_rate_data][delivery_estimate][minimum][unit]', 'business_day');

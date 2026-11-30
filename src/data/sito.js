@@ -1,3 +1,4 @@
+import { PREZZO_MINIMO, GRATIS_DA, GRATIS_MAX_KG, GIORNI, CORRIERE } from './spedizione.js';
 // Dati dell'azienda: modificare qui, si aggiornano in tutto il sito.
 // Valori presi dal vecchio sito semistore.it: CONFERMARE prima di andare online.
 export const SITO = {
@@ -40,7 +41,8 @@ export const SITO = {
   // La pagina "semistore.it" (profile.php?id=61555435472986, 121 follower) per ora non si usa: se torna accessibile, valutare l'unione.
   facebook: 'https://www.facebook.com/101931669444798',
   tiktok: 'https://www.tiktok.com/@semistore.it',
-  spedizione: { costo: 990, gratisDa: 9900, giorni: '2–4' }, // centesimi
+  // spedizione: prezzi per fascia di peso in spedizione.js; costo = prezzo della fascia più bassa
+  spedizione: { costo: PREZZO_MINIMO, gratisDa: GRATIS_DA, gratisMaxKg: GRATIS_MAX_KG, giorni: GIORNI, corriere: CORRIERE }, // centesimi
   // programma punti: punti per ogni euro speso sui prodotti (spedizione esclusa). I premi si definiscono in seguito.
   // Programma "Punti Semi 2027": raccolta dal 20/11/2026, catalogo premi online dal 25/12/2026, premi richiedibili fino al 31/12/2027.
   punti: {

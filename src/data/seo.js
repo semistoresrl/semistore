@@ -1,3 +1,4 @@
+import { pesoSped, costoSpedizione } from './spedizione.js';
 import { SITO } from './sito.js';
 
 // Dati strutturati Product per Google (risultati con prezzo, disponibilità, spedizione e reso).
@@ -5,9 +6,9 @@ import { SITO } from './sito.js';
 const anno = new Date().getFullYear();
 const fineAnno = `${anno}-12-31`;
 
-const spedizione = (cent) => ({
+const spedizione = (p) => ({
   '@type': 'OfferShippingDetails',
-  shippingRate: { '@type': 'MonetaryAmount', value: cent >= SITO.spedizione.gratisDa ? '0.00' : (SITO.spedizione.costo / 100).toFixed(2), currency: 'EUR' },
+  shippingRate: { '@type': 'MonetaryAmount', value: (costoSpedizione(pesoSped(p), p.prezzo) / 100).toFixed(2), currency: 'EUR' },
   shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'IT' },
   deliveryTime: {
     '@type': 'ShippingDeliveryTime',
@@ -38,7 +39,7 @@ export function productLd(p, img) {
     itemCondition: 'https://schema.org/NewCondition',
     availability: p.disponibilita === 'conferma' ? 'https://schema.org/BackOrder' : 'https://schema.org/InStock',
     seller: { '@id': SITO.url + '/#negozio' },
-    shippingDetails: spedizione(p.prezzo),
+    shippingDetails: spedizione(p),
     hasMerchantReturnPolicy: reso,
   };
   // Il prezzo consigliato dal produttore NON va indicato come prezzo barrato: per Google e per la direttiva Omnibus

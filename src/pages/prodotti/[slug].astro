@@ -6,6 +6,7 @@ import { fotoDi } from '../../data/foto';
 import KitFoto from '../../components/KitFoto.astro';
 import { SITO, euro } from '../../data/sito.js';
 import { productLd } from '../../data/seo.js';
+import { pesoSped, costoSpedizione, fascia, CORRIERE, GRATIS_MAX_KG } from '../../data/spedizione.js';
 import { urlCategoria } from '../../data/catalogo';
 import noleggio from '../../data/noleggio.json';
 import { upsell } from '../../data/upsell';
@@ -33,6 +34,9 @@ const famBreve = (f: string) => f.replace(/ \(mandrino\)$/, '');
 const LINGUE: Record<string, string> = { en: 'inglese', fr: 'francese', de: 'tedesco', es: 'spagnolo', pt: 'portoghese', nl: 'olandese', pl: 'polacco', cs: 'ceco', sk: 'slovacco', hu: 'ungherese', ro: 'rumeno', bg: 'bulgaro', el: 'greco', ru: 'russo', uk: 'ucraino', tr: 'turco', sv: 'svedese', th: 'thailandese', vi: 'vietnamita', id: 'indonesiano', ko: 'coreano' };
 const vTit = p.video ? (p.video.it || p.video.t) : '';
 const vLingua = p.video && p.video.l && p.video.l !== 'it' ? (LINGUE[p.video.l] || 'lingua straniera') : '';
+const kgSped = pesoSped(p);
+const spedQui = costoSpedizione(kgSped, p.prezzo), spedFascia = fascia(kgSped).prezzo;
+const testoSped = spedQui === 0 ? `Spedizione gratuita con ${CORRIERE}` : `Spedizione ${euro(spedFascia)} con ${CORRIERE}${kgSped <= GRATIS_MAX_KG ? `, gratis sopra ${euro(SITO.spedizione.gratisDa)}` : ''}`;
 ---
 <Base ogType="product" title={titolo} description={`${p.sottotitolo ? p.sottotitolo + '. ' : ''}${p.marca} ${p.modello || ''} a ${euro(p.prezzo)}: spedizione o ritiro a ${SITO.citta}, garanzia gestita da centro assistenza autorizzato.`} image={`/og/prodotti/${p.slug}.jpg`} prezzo={p.prezzo} jsonld={ld}>
   <div class="wrap">
@@ -93,8 +97,8 @@ const vLingua = p.video && p.video.l && p.video.l !== 'it' ? (LINGUE[p.video.l] 
         <ul class="pd-l">
           {conferma
             ? <li><b>Disponibilità su conferma:</b> dopo l'ordine ti contattiamo entro 1 giorno lavorativo per confermare disponibilità e tempi. Se il prodotto non è disponibile ti rimborsiamo subito l'intero importo.</li>
-            : <li>Spedizione in {SITO.spedizione.giorni} giorni lavorativi, gratis sopra {euro(SITO.spedizione.gratisDa)}</li>}
-          {conferma && <li>Spedizione gratis sopra {euro(SITO.spedizione.gratisDa)}, tempi indicati alla conferma</li>}
+            : <li>{testoSped}, in {SITO.spedizione.giorni} giorni lavorativi</li>}
+          {conferma && <li>{testoSped}, tempi indicati alla conferma</li>}
           <li>Ritiro gratuito in negozio a {SITO.citta}</li>
           <li>Garanzia e riparazioni gestite direttamente da noi, centro autorizzato</li>
           <li>Hai dubbi su batterie o kit? <a class="ul" href={`tel:${SITO.telefonoLink}`}>Chiamaci</a>{SITO.whatsapp && <> o <a class="ul" target="_blank" rel="noopener" href={`https://wa.me/${SITO.whatsapp}?text=${encodeURIComponent(`Ciao Semi, vorrei informazioni su ${p.marca} ${p.modello || ''} ${p.nome} (${SITO.url}/prodotti/${p.slug}/)`)}`}>scrivici su WhatsApp</a></>}</li>

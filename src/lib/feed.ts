@@ -3,6 +3,7 @@
 import prodotti from '../data/prodotti.json';
 import foto from '../data/foto.json';
 import { SITO } from '../data/sito.js';
+import { pesoSped, costoSpedizione } from '../data/spedizione.js';
 
 // Indirizzo pubblico del sito (dominio collegato a Cloudflare Pages il 19/11/2026)
 const BASE = (import.meta.env.PUBLIC_SITO_URL || 'https://semistore.it').replace(/\/$/, '');
@@ -66,7 +67,8 @@ export function feed(lista: any[], canale: Canale) {
 <g:mpn>${x(p.codice || p.modello)}</g:mpn>${p.ean ? `\n<g:gtin>${x(p.ean)}</g:gtin>` : ''}${extra}
 <g:google_product_category>${CAT[p.categoria] || '1167'}</g:google_product_category>
 <g:product_type>${x(p.categoria)}</g:product_type>
-<g:shipping><g:country>IT</g:country><g:price>${eur(p.prezzo >= SITO.spedizione.gratisDa ? 0 : SITO.spedizione.costo)}</g:price><g:min_transit_time>2</g:min_transit_time><g:max_transit_time>4</g:max_transit_time></g:shipping>${canale === 'google' ? '\n<g:min_handling_time>0</g:min_handling_time>\n<g:max_handling_time>2</g:max_handling_time>' : ''}
+<g:shipping><g:country>IT</g:country><g:price>${eur(costoSpedizione(pesoSped(p), p.prezzo))}</g:price><g:min_transit_time>2</g:min_transit_time><g:max_transit_time>4</g:max_transit_time></g:shipping>
+<g:shipping_weight>${pesoSped(p)} kg</g:shipping_weight>${canale === 'google' ? '\n<g:min_handling_time>0</g:min_handling_time>\n<g:max_handling_time>2</g:max_handling_time>' : ''}
 </item>`;
   });
   const xml = `<?xml version="1.0" encoding="UTF-8"?>

@@ -1,3 +1,4 @@
+import { pesoSped } from './spedizione.js';
 // Dati condivisi per catalogo, pagine categoria, ricerca e carrello.
 import prodotti from './prodotti.json';
 import { fotoDi, fotoLocale } from './foto';
@@ -16,6 +17,6 @@ export const voce = (p: any) => {
   const i = fotoDi(p.slug, 400) || (p.kit ? p.kit.find((k: any) => k.u)?.u : '') || '';
   return {
     s: p.slug, n: p.nome, m: p.modello || '', k: p.codice || '', b: p.marca, c: p.categoria, v: p.volt || '', p: p.prezzo,
-    l: p.prezzoListino && p.prezzoListino > p.prezzo ? p.prezzoListino : 0, i, ss: fotoLocale(p.slug) ? 1 : 0, d: p.disponibilita === 'conferma' ? 1 : 0,
+    l: p.prezzoListino && p.prezzoListino > p.prezzo ? p.prezzoListino : 0, i, ss: fotoLocale(p.slug) ? 1 : 0, d: p.disponibilita === 'conferma' ? 1 : 0, w: pesoSped(p),
   };
 };

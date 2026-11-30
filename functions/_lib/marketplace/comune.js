@@ -2,6 +2,8 @@
 // - conti dei marketplace e del corriere, salvati in D1 (impostazioni "mp_conti"), mai restituiti in chiaro all'app
 // - ordini dei marketplace → "Ordini online" dell'app (collezione ordiniWeb), senza doppioni
 // - "evaso": l'ordine passa a Pronto (etichetta stampata, in attesa del corriere), con tracking, e scala il magazzino dell'app
+import prodottiSito from '../../../src/data/prodotti.json';
+import { pesoSped } from '../../../src/data/spedizione.js';
 import { gdb } from '../gestione.js';
 import { db, getImp, setImp, movimento } from '../db.js';
 import { muovi, prossimoNumero } from '../tiktok-app.js';
@@ -152,13 +154,19 @@ async function giacenzeUfficiali(env, g, docId) {
 }
 
 // peso di un ordine: pesoKg degli articoli (giacenze del sito) + 0,3 kg di imballo; se non noto, il peso predefinito
+const PESO_CAT = new Map();
+for (const p of prodottiSito) for (const c of [p.codice, p.modello]) if (c) PESO_CAT.set(String(c).toUpperCase().replace(/-(QW|QZ|XJ|GB|LX|XE|KR)$/, '').replace(/[^A-Z0-9]/g, ''), pesoSped(p));
 export async function pesoOrdine(env, o, predefinito = 2) {
   try {
     const righe = (await (await db(env)).prepare("SELECT codice, json_extract(dati,'$.pesoKg') p FROM giacenze").all()).results;
     const norm = (c) => String(c || '').toUpperCase().replace(/-(QW|QZ|XJ|GB|LX|XE|KR)$/, '').replace(/[^A-Z0-9]/g, '');
     const m = new Map(righe.filter((r) => Number(r.p) > 0).map((r) => [norm(r.codice), Number(r.p)]));
     let kg = 0, ignoti = 0;
-    for (const r of o.righe || []) { const p = m.get(norm(r.codice)); if (p) kg += p * (Number(r.qty) || 1); else ignoti++; }
+    for (const r of o.righe || []) {
+      // peso dalle giacenze; se manca, stima dal catalogo del sito (stessa del carrello, già con imballo)
+      const p = m.get(norm(r.codice)) || (PESO_CAT.get(norm(r.codice)) ? PESO_CAT.get(norm(r.codice)) - 0.3 : 0);
+      if (p) kg += p * (Number(r.qty) || 1); else ignoti++;
+    }
     if (!kg) return predefinito;
     return Math.round((kg + 0.3 + ignoti * 1) * 100) / 100;
   } catch { return predefinito; }

@@ -52,6 +52,7 @@ import { SITO } from '../data/sito.js';
   import { track, itemsCarrello } from '../scripts/track.js';
   import { indice } from '../scripts/card.js';
   import { calcolaPunti, prossimoBonus } from '../lib/punti.js';
+  import { costoSpedizione, GRATIS_MAX_KG } from '../data/spedizione.js';
   const PREMI = new Set<string>((window as any).__PREMI || []);
   type Buono = { codice?: string; id?: string; disponibile: number; soloPremi: boolean; fine: string; usa: boolean };
   const buoni: Buono[] = []; // codici scritti a mano
@@ -75,13 +76,14 @@ import { SITO } from '../data/sito.js';
       <button class="rx" data-x="${i.slug}" aria-label="Rimuovi">✕</button></div>`; }).join('');
     const sub = items.reduce((t, i) => t + M[i.slug].p * i.qty, 0);
     const ritiro = (document.querySelector('input[name=cons]:checked') as HTMLInputElement).value === 'ritiro';
-    const sped = !items.length || ritiro || sub >= SP.gratisDa ? 0 : SP.costo;
+    const kg = items.reduce((t, i) => t + (Number(M[i.slug].w) || 2) * i.qty, 0);
+    const sped = !items.length || ritiro ? 0 : costoSpedizione(kg, sub);
     // barra "spedizione gratuita": quanto manca alla soglia
     const manca = SP.gratisDa - sub, fs = el('fs');
     fs.hidden = !items.length || ritiro;
-    el('fs-t').innerHTML = manca > 0 ? `Ti mancano <b>${eur(manca)}</b> per la spedizione gratuita` : '<b>Spedizione gratuita</b> sbloccata ✓';
+    el('fs-t').innerHTML = kg > GRATIS_MAX_KG ? `Pacco di circa ${Math.round(kg)} kg: oltre ${GRATIS_MAX_KG} kg la spedizione si paga sempre` : manca > 0 ? `Ti mancano <b>${eur(manca)}</b> per la spedizione gratuita` : '<b>Spedizione gratuita</b> sbloccata ✓';
     (el('fs-i') as HTMLElement).style.width = Math.min(100, (sub / SP.gratisDa) * 100) + '%';
-    fs.classList.toggle('ok', manca <= 0);
+    fs.classList.toggle('ok', manca <= 0 && kg <= GRATIS_MAX_KG);
     const sc = codice ? Math.round(sub * pct / 100) : 0;
     // stesso calcolo del server: prima lo sconto del gioco, poi i buoni (quelli punti solo sui prodotti del Catalogo Premi)
     const subPremi = items.filter((i) => PREMI.has(i.slug)).reduce((t, i) => t + M[i.slug].p * i.qty, 0);

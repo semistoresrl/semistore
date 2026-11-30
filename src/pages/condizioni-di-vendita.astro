@@ -2,6 +2,7 @@
 // Condizioni generali di vendita online. Riferimenti: Codice del consumo (D.Lgs. 206/2005) artt. 45-67 come modificati
 // dal D.Lgs. 209/2025 (funzione di recesso online, art. 54-bis), garanzia legale artt. 128-135-septies, D.Lgs. 70/2003
 // (commercio elettronico), art. 2250 c.c. La piattaforma europea ODR è stata chiusa il 20/07/2025 (Reg. UE 2024/3228).
+import { FASCE, CORRIERE, GRATIS_MAX_KG } from '../data/spedizione.js';
 import Base from '../layouts/Base.astro';
 import { SITO, euro } from '../data/sito.js';
 const agg = '20 novembre 2026';
@@ -28,7 +29,9 @@ const agg = '20 novembre 2026';
     <p>Accettiamo carte di credito e di debito, Apple Pay e Google Pay tramite <b>Stripe Payments Europe Ltd.</b>: i dati della carta non passano dai nostri server. In negozio si può pagare anche in contanti nei limiti di legge, con bancomat o carta. Puoi pagare anche, del tutto o in parte, con un <a href="#buoni" class="ul">buono regalo</a> o con un buono punti. Per ogni acquisto ricevi la <b>ricevuta</b> via email. La <b>fattura elettronica</b> si emette solo ai clienti con partita IVA: registra un <a href="/account/" class="ul">account con partita IVA</a> (i dati dell'azienda si compilano da soli) ed entra prima di pagare.</p>
 
     <h2>6. Spedizione e ritiro</h2>
-    <p>Spediamo in Italia. La spedizione costa {euro(SITO.spedizione.costo)} ed è <b>gratuita per ordini da {euro(SITO.spedizione.gratisDa)}</b>; i tempi tipici sono {SITO.spedizione.giorni} giorni lavorativi dalla conferma di disponibilità. Il <b>ritiro in negozio</b> a {SITO.citta} è gratuito, negli orari di apertura, dopo il nostro avviso che l'ordine è pronto. Se la consegna non avviene entro 30 giorni dall'ordine, o nel termine diverso concordato, puoi chiederci di consegnare entro un termine supplementare; se anche questo non è rispettato puoi risolvere il contratto e ottenere il rimborso (art. 61 Codice del consumo). Il rischio di perdita o danneggiamento passa a te quando tu, o una persona da te indicata diversa dal corriere, entri in possesso materiale dei prodotti. Alla consegna controlla il pacco: se è danneggiato accettalo "con riserva" e avvisaci entro pochi giorni.</p>
+    <p>Spediamo in Italia con <b>{CORRIERE}</b> (consegna a domicilio, con numero di tracciamento). Il costo dipende dal peso del pacco ed è <b>gratuito per ordini da {euro(SITO.spedizione.gratisDa)}</b> con pacchi fino a {GRATIS_MAX_KG} kg:</p>
+    <table class="tsped"><thead><tr><th>Peso del pacco</th><th>Spedizione (IVA inclusa)</th></tr></thead><tbody>{FASCE.map((f, k) => <tr><td>{k ? `da ${FASCE[k - 1].max} a ${f.max} kg` : `fino a ${f.max} kg`}</td><td>{euro(f.prezzo)}</td></tr>)}</tbody></table>
+    <p>Il carrello calcola il costo in automatico. I tempi tipici sono {SITO.spedizione.giorni} giorni lavorativi dalla conferma di disponibilità. Il <b>ritiro in negozio</b> a {SITO.citta} è gratuito, negli orari di apertura, dopo il nostro avviso che l'ordine è pronto. Se la consegna non avviene entro 30 giorni dall'ordine, o nel termine diverso concordato, puoi chiederci di consegnare entro un termine supplementare; se anche questo non è rispettato puoi risolvere il contratto e ottenere il rimborso (art. 61 Codice del consumo). Il rischio di perdita o danneggiamento passa a te quando tu, o una persona da te indicata diversa dal corriere, entri in possesso materiale dei prodotti. Alla consegna controlla il pacco: se è danneggiato accettalo "con riserva" e avvisaci entro pochi giorni.</p>
 
     <h2 id="recesso">7. Diritto di recesso (solo consumatori)</h2>
     <p>Hai diritto di recedere dal contratto, senza indicarne le ragioni, entro <b>14 giorni</b> dal giorno in cui tu, o un terzo da te indicato diverso dal corriere, acquisisci il possesso fisico dei beni (in caso di più beni consegnati separatamente, dall'ultimo).</p>
@@ -72,4 +75,4 @@ const agg = '20 novembre 2026';
     (*) Cancellare la dicitura inutile.</p>
   </section>
 </Base>
-<style>.cdv .agg{color:var(--mut);font-size:14px}.cdv .mod{background:#fff;border:1px dashed var(--line);border-radius:12px;padding:18px;font-size:15px;overflow-wrap:anywhere}</style>
+<style>.cdv .agg{color:var(--mut);font-size:14px}.cdv .mod{background:#fff;border:1px dashed var(--line);border-radius:12px;padding:18px;font-size:15px;overflow-wrap:anywhere}.tsped{border-collapse:collapse;margin:8px 0 12px}.tsped th,.tsped td{border:1px solid #ddd;padding:6px 12px;text-align:left}</style>

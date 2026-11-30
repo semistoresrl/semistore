@@ -4,6 +4,7 @@
 // Indirizzo da comunicare a Trovaprezzi: https://semistore.it/feed-trovaprezzi.xml
 import { pubblicabili } from '../lib/feed';
 import foto from '../data/foto.json';
+import { pesoSped, costoSpedizione } from '../data/spedizione.js';
 import { SITO } from '../data/sito.js';
 
 const BASE = (import.meta.env.PUBLIC_SITO_URL || 'https://semistore.it').replace(/\/$/, '');
@@ -18,7 +19,7 @@ export const GET = () => {
     const img = f[p.slug] === true ? `${BASE}/img/prodotti/${p.slug}-800.webp` : String(f[p.slug]);
     const nome = `${p.marca} ${p.nome}${p.modello && !p.nome.includes(p.modello) ? ' ' + p.modello : ''}`;
     const desc = [p.sottotitolo, ...(p.punti || [])].filter(Boolean).map((s: string) => String(s).trim().replace(/[.;:]+$/, '')).join('. ').replace(/\s+/g, ' ');
-    const sped = p.prezzo >= SITO.spedizione.gratisDa ? 0 : SITO.spedizione.costo;
+    const sped = costoSpedizione(pesoSped(p), p.prezzo);
     const q = Math.floor(Number(p.giacenza) || 0);
     return `<Offer>
 <Name>${x(corto(nome, 255))}</Name>
