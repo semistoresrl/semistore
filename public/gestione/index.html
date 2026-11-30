@@ -4982,7 +4982,7 @@ async function fattureCliente(c,tutte){
   const storico=id=>(P.email||[]).filter(x=>x.rif&&(x.rif.docs||[]).includes(id)&&x.stato!=="annullata");
   const daFare=tutteF.filter(f=>(f.st==="scadenza"&&f.giorni<=30)||(f.st==="scaduta"&&!f.riba&&String(f.d.data)>=unS));
   const L=tutte?tutteF:daFare, scadute=L.filter(f=>f.st==="scaduta"&&!f.riba);
-  const stHtml=f=>f.st==="pagata"?`<span class="badge st-Pronto">pagata${f.d.pagatoIl?" il "+fmtG(new Date(f.d.pagatoIl+"T12:00").getTime()):""}</span>`:f.st==="immediato"?`<span class="sub">pagamento immediato</span>`:
+  const stHtml=f=>f.st==="pagata"?`<span class="badge st-Pronto">pagata${f.d.metodo?" ("+esc(f.d.metodo.toLowerCase())+")":""}${f.d.pagatoIl?" il "+fmtG(new Date(f.d.pagatoIl+"T12:00").getTime()):""}</span>`:f.st==="immediato"?`<span class="sub">pagamento immediato</span>`:
     f.st==="scaduta"&&f.riba?`<span class="badge">RiBa scaduta</span> <span class="sub">${fmtG(f.ultima)} · insoluta? sollecita</span>`:f.st==="scaduta"?`<span class="badge st-Attesa_ricambi">scaduta da ${f.giorni} g</span> <span class="sub">${fmtG(f.ultima)}</span>`:`<span class="badge st-Ricevuto">${f.giorni===0?"scade oggi":"scade tra "+f.giorni+" g"}</span> <span class="sub">${fmtG(f.prossima)}</span>`;
   const stoHtml=f=>{ const s=storico(f.d.id); if(!s.length) return ""; const av=s.filter(x=>x.rif.tipo==="avviso"), so=s.filter(x=>x.rif.tipo==="sollecito");
     const t=x=>x.stato==="attesa"?"programmato "+quandoTesto(x.quando):fmtG(x.inviataAt||x.quando);
@@ -4991,11 +4991,18 @@ async function fattureCliente(c,tutte){
      <button class="chip ${tutte?"":"on"}" data-ff="0">Da avvisare o sollecitare (${daFare.length})</button><button class="chip ${tutte?"on":""}" data-ff="1">Tutte (24 mesi, ${tutteF.length})</button></h3>
     <div class="sub" style="margin-bottom:8px">Danea non registra gli incassi: segna <b>Pagata</b> le fatture già incassate, così non partono avvisi inutili. Le RiBa scadute si danno per incassate (le vedi in “Tutte”: se una torna insoluta, sollecitala). Scadenze dal pagamento del documento (${esc(tutteF[0]?.pag||c.pagamento||"—")}), sempre a fine mese.</div>
     ${scadute.length>1?`<button class="btn pri sm" id="fSolTutte" style="margin-bottom:8px">${ic("send")}Sollecita tutte le scadute (${scadute.length}) in un'email</button>`:""}
-    ${L.length?`<table><thead><tr><th>Fattura</th><th class="num">Totale</th><th>Pagamento</th><th>Stato</th><th></th></tr></thead><tbody>${L.map((f,i)=>`<tr><td><b>n. ${esc(fNum(f.d.num,f.d.data))}</b> <span class="sub">del ${fmtG(new Date(f.d.data+"T12:00").getTime())}</span>${stoHtml(f)}</td><td class="num"><b>${fEur(f.tot)}</b></td><td class="sub">${esc(f.pag||"—")}</td><td>${stHtml(f)}</td>
+    <div id="fSelBar" style="display:none;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><b id="fSelN"></b><select id="fSelM"><option>Bonifico</option><option>RiBa</option><option>Contanti</option><option>Assegno</option><option>POS</option><option>Compensazione</option></select><button class="btn sm pri" id="fSelPag">${ic("check")}Segna pagate</button></div>
+    ${L.length?`<table><thead><tr><th style="width:28px"><input type="checkbox" id="fSelT" title="Seleziona tutte"></th><th>Fattura</th><th class="num">Totale</th><th>Pagamento</th><th>Stato</th><th></th></tr></thead><tbody>${L.map((f,i)=>`<tr><td>${f.st==="pagata"?"":`<input type="checkbox" data-fsel="${i}">`}</td><td><b>n. ${esc(fNum(f.d.num,f.d.data))}</b> <span class="sub">del ${fmtG(new Date(f.d.data+"T12:00").getTime())}</span>${stoHtml(f)}</td><td class="num"><b>${fEur(f.tot)}</b></td><td class="sub">${esc(f.pag||"—")}</td><td>${stHtml(f)}</td>
       <td style="white-space:nowrap">${f.st==="scadenza"?`<button class="btn sm" data-fav="${i}">${ic("clock")}Avvisa</button>`:""}${f.st==="scaduta"?`<button class="btn sm pri" data-fso="${i}">${ic("send")}Sollecita</button>`:""}${f.st==="scadenza"||f.st==="scaduta"?` <button class="btn sm" data-fwa="${i}">WhatsApp</button> <button class="btn sm" data-fpg="${i}">${ic("check")}Pagata</button>`:""}</td></tr>`).join("")}</tbody></table>`
       :`<div class="empty" style="padding:8px">${tutte?"Nessuna fattura negli ultimi 24 mesi.":"Niente da avvisare o sollecitare: nessuna fattura in scadenza nei prossimi 30 giorni o scaduta nell'ultimo anno."}</div>`}</div>`;
   const box2=$("#clFat");
   box2.querySelectorAll("[data-ff]").forEach(b=>b.onclick=()=>fattureCliente(c,b.dataset.ff==="1"));
+  const sel=()=>[...box2.querySelectorAll("[data-fsel]:checked")].map(x=>L[+x.dataset.fsel]);
+  const selAgg=()=>{ const n=sel().length; $("#fSelBar").style.display=n?"flex":"none"; $("#fSelN").textContent=n+(n>1?" fatture selezionate · pagate con":" fattura selezionata · pagata con"); };
+  box2.querySelectorAll("[data-fsel]").forEach(x=>x.onchange=selAgg);
+  const tt=$("#fSelT"); if(tt) tt.onchange=()=>{ box2.querySelectorAll("[data-fsel]").forEach(x=>x.checked=tt.checked); selAgg(); };
+  $("#fSelPag").onclick=async()=>{ const l=sel(), m=$("#fSelM").value, b=$("#fSelPag"); b.disabled=true; b.textContent="Salvo…";
+    try{ for(const f of l) await SEMI.post("conti/salva",{id:f.d.id,campi:{pagato:1,metodo:m}}); toast(l.length+" segnate pagate ("+m.toLowerCase()+")"); }catch(e){ toast(e.message); } fattureCliente(c,tutte); };
   box2.querySelectorAll("[data-fav]").forEach(b=>b.onclick=()=>emailFatture(c,[L[+b.dataset.fav]],"avviso",storico));
   box2.querySelectorAll("[data-fso]").forEach(b=>b.onclick=()=>emailFatture(c,[L[+b.dataset.fso]],"sollecito",storico));
   const st=$("#fSolTutte"); if(st) st.onclick=()=>emailFatture(c,scadute,"sollecito",storico);
