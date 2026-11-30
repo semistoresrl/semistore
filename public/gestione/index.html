@@ -5513,6 +5513,7 @@ function vArchivio(){
   <div class="toolbar"><input type="search" id="arq" placeholder="Cliente, n° documento, modello, matricola, codice, difetto" value="${esc(A.q)}" autocomplete="off" style="flex:1;min-width:240px;font-size:17px">
    <select id="arAnno"><option value="">Tutti gli anni</option>${anni.map(y=>`<option ${A.anno===y?"selected":""}>${y}</option>`).join("")}</select></div>
   <div class="chips" style="margin-bottom:12px">${[["","Tutto"],["G","Riparazioni"],["D","DDT"],["I","Fatture"],["N","Note di credito"]].map(([k,t])=>`<button class="chip ${A.k===k?"on":""}" data-ark="${k}">${t}</button>`).join("")}${A.cli?`<button class="chip on" id="arCliX">${esc(cliN)} ✕</button>`:""}</div>
+  ${A.cli&&A.fatto&&A.docs.length?`<div class="toolbar" style="margin:0 0 10px;flex-wrap:wrap"><span class="sub">Tutti i documenti in elenco (max 60) in un solo PDF:</span>${docShareBar("arl")}</div>`:""}
   ${corpo}${soldi?"":`<p class="sub" style="margin-top:10px">Qui vedi lo storico dei lavori e dei documenti, senza importi.</p>`}`;
 }
 function bindArchivio(){ const A=S.ar; const i=$("#arq"); if(!i) return;
@@ -5525,9 +5526,61 @@ function bindArchivio(){ const A=S.ar; const i=$("#arq"); if(!i) return;
   const x=$("#arCliX"); if(x) x.onclick=()=>{ A.cli=""; vai(); };
   const m=$("#arMore"); if(m) m.onclick=()=>{ m.disabled=true; arCerca(true); };
   document.querySelectorAll("[data-ard]").forEach(r=>r.onclick=()=>openDocDanea(r.dataset.ard));
+  if(A.cli&&$("#arlPdf")){ const c=S.clienti.get(A.cli); bindDocShare("arl",[],vediSoldi(),c,async()=>{ const out=[]; for(const d of A.docs.slice(0,60)) out.push((await SEMI.req("storicodoc?id="+encodeURIComponent(d.i))).doc); return out; }); }
   if((A.q.trim()||A.k||A.anno||A.cli)&&!A.fatto&&!A.carica) arCerca(false);
   if(!matchMedia("(pointer:coarse)").matches&&!A.q) i.focus(); }
 function apriArchivioCliente(c){ S.ar=S.ar||{q:"",k:"",anno:"",cli:"",docs:[],n:0}; Object.assign(S.ar,{cli:c.id||"",cliNome:c.nome,q:c.id?"":c.nome,k:"",anno:"",docs:[],fatto:0}); try{ closeModal(); }catch(e){} if(location.hash!=="#archivio") location.hash="#archivio"; else render(); }
+// ---- Scarica e invia i documenti (fatture, DDT, note, riparazioni): PDF, email, WhatsApp, condividi ----
+// PDF «copia di cortesia» dai dati dell'archivio; l'originale fiscale delle fatture resta quello elettronico (SdI)
+function docShareBar(p){ return `<button class="btn" id="${p}Pdf">${ic("down")}Scarica PDF</button><button class="btn" id="${p}Mail">${ic("send")}Email</button><button class="btn" id="${p}Wa">WhatsApp</button>${navigator.share?`<button class="btn" id="${p}Sh">Condividi</button>`:""}`; }
+const docNome=x=>`${arTipo(x.k)[1]} ${x.n} del ${arFd(x.d)}`;
+const docFile=(docs)=>(docs.length===1?`${arTipo(docs[0].k)[1]}_${docs[0].n}_${String(docs[0].d||"").slice(0,10)}`:`Documenti_${(docs[0].nm||"cliente")}`).replace(/[^\w\-]+/g,"_")+".pdf";
+async function docDaneaPdf(docs,soldi){
+  const PL=await spPdfLib(); const doc=await PL.PDFDocument.create();
+  const F=await doc.embedFont(PL.StandardFonts.Helvetica), B=await doc.embedFont(PL.StandardFonts.HelveticaBold), K=PL.rgb(0,0,0), G=PL.rgb(.45,.45,.45), Y=PL.rgb(1,.8,0);
+  const W=595.28, H=841.89, M=40;
+  const wrap=(s,sz,f,max)=>{ const out=[]; for(const par of spTxt(s).split("\n")){ let r=""; for(const w of par.split(/\s+/)){ const q=r?r+" "+w:w; if(f.widthOfTextAtSize(q,sz)>max&&r){ out.push(r); r=w; } else r=q; } out.push(r); } return out; };
+  const e2=v=>(Number(v)||0).toLocaleString("it-IT",{minimumFractionDigits:2,maximumFractionDigits:2})+" EUR";
+  for(const x of docs){
+    let pg=doc.addPage([W,H]); let y=H-M;
+    const t=(s,X,Y,sz,f=F,c=K)=>pg.drawText(spTxt(s),{x:X,y:Y,size:sz,font:f,color:c});
+    const tr=(s,X,Y,sz,f=F)=>t(s,X-f.widthOfTextAtSize(spTxt(s),sz),Y,sz,f);
+    const testata=()=>{ pg.drawRectangle({x:M,y:y-26,width:72,height:30,color:K}); t("SE.M.I.",M+8,y-14,14,B,Y); t("S.R.L.",M+8,y-23,6,B,PL.rgb(1,1,1));
+      [["SE.M.I. S.R.L. - Centro assistenza autorizzato DEWALT, STANLEY, BLACK+DECKER",B],["Viale G. Marconi 225, 80020 Casavatore (NA) - Sede legale: Centro Direzionale Isola E7, 80143 Napoli",F],["P.IVA e C.F. 07149740636 - Tel. 081 553 6604 - info@semistore.it - semistore.it",F]].forEach(([l,f],i)=>t(l,M+82,y-6-i*10,7.5,f));
+      y-=40; pg.drawLine({start:{x:M,y},end:{x:W-M,y},thickness:1.5,color:K}); y-=22; };
+    testata();
+    t(`${arTipo(x.k)[1]} n. ${x.n}`,M,y,16,B); tr(`del ${arFd(x.d)}`,W-M,y,11,B); y-=16;
+    if(x.k==="I"||x.k==="N"){ t("Copia di cortesia - il documento fiscale valido e' la fattura elettronica inviata tramite SdI",M,y,7.5,F,G); y-=14; }
+    const box=[["Cliente",x.nm],["P.IVA / C.F.",x.pi],["Pagamento",soldi?x.pg:""],["Accessori",x.acc],["Difetto / note",x.dif],["Esito",x.esi],["Acquisto / fattura",x.acq],["Note",x.note]].filter(r=>r[1]);
+    y-=4; for(const [k,v] of box){ const ls=wrap(v,9.5,F,W-2*M-110); t(k,M,y,8.5,B,G); ls.forEach((l,i)=>t(l,M+110,y-i*12,9.5,k==="Cliente"?B:F)); y-=Math.max(1,ls.length)*12+3; }
+    y-=8; const cols=soldi?[[M,"Codice",F],[M+95,"Descrizione",F],[W-M-150,"Q.ta",F],[W-M-80,"Prezzo",F],[W-M,"Importo",F]]:[[M,"Codice"],[M+95,"Descrizione"],[W-M,"Q.ta"]];
+    const intest=()=>{ pg.drawRectangle({x:M,y:y-4,width:W-2*M,height:16,color:PL.rgb(.93,.93,.93)}); cols.forEach(([X,h],i)=>i<2?t(h,X+3,y,8.5,B):tr(h,X-3,y,8.5,B)); y-=18; };
+    intest();
+    const wDesc=(soldi?W-M-150-40:W-M-40)-(M+95);
+    for(const q of (x.r||[])){ const ls=wrap(q[1]||"",8.5,F,wDesc); const h=Math.max(1,ls.length)*10.5+4;
+      if(y-h<M+60){ pg=doc.addPage([W,H]); y=H-M; testata(); t(`${arTipo(x.k)[1]} n. ${x.n} (segue)`,M,y,10,B); y-=18; intest(); }
+      t(q[0]||"",M+3,y,8.5,B); ls.forEach((l,i)=>t(l,M+98,y-i*10.5,8.5));
+      if(soldi){ tr(q[2]?String(q[2]).replace(".",","):"",W-M-153,y,8.5); tr(q[3]?e2(q[3]):"",W-M-83,y,8.5); tr(q[4]?e2(q[4]):"",W-M-3,y,8.5); } else tr(q[2]?String(q[2]).replace(".",","):"",W-M-3,y,8.5);
+      y-=h; pg.drawLine({start:{x:M,y:y+6},end:{x:W-M,y:y+6},thickness:.3,color:G}); }
+    if(soldi&&(x.tot||x.imp)){ y-=8; [["Imponibile",x.imp],["IVA",x.iva],["Totale",x.tot]].forEach(([k,v],i)=>{ if(v==null) return; const f=i===2?B:F, sz=i===2?12:10; t(k,W-M-190,y,sz,f); tr(e2(v),W-M-3,y,sz,f); y-=i===1?18:15; }); }
+    t(`Documento generato il ${new Date().toLocaleDateString("it-IT")} dall'archivio SE.M.I.`,M,M-14,7,F,G);
+  }
+  return new Blob([await doc.save()],{type:"application/pdf"});
+}
+function bindDocShare(p,docs,soldi,c,carica){
+  const prendi=async()=>{ const d=carica?await carica():docs; if(!d.length) throw new Error("Nessun documento"); return {d,blob:await docDaneaPdf(d,soldi),nome:docFile(d)}; };
+  const scarica=(blob,nome)=>{ const u=URL.createObjectURL(blob), a=document.createElement("a"); a.href=u; a.download=nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),60000); };
+  const btn=(id,f)=>{ const b=$("#"+p+id); if(b) b.onclick=async()=>{ const t=b.innerHTML; b.disabled=true; b.textContent="Preparo…"; try{ await f(); }catch(e){ toast(e.message||"Errore nel PDF"); } b.disabled=false; b.innerHTML=t; }; };
+  const titolo=d=>d.length===1?docNome(d[0]):`${d.length} documenti`;
+  const testo=d=>`Buongiorno${c?.nome?" "+c.nome:""},\nin allegato ${d.length===1?"la copia di "+docNome(d[0]).replace(/^(\w)/,m=>m.toLowerCase()):"i documenti richiesti"}.\n\nCordiali saluti`;
+  btn("Pdf",async()=>{ const r=await prendi(); scarica(r.blob,r.nome); });
+  btn("Mail",async()=>{ const r=await prendi(); const u=URL.createObjectURL(r.blob); await scriviEmail({a:c?.email||"",oggetto:`${titolo(r.d)} - SE.M.I. S.R.L.`,testo:testo(r.d),allegatiDa:[{url:u,nome:r.nome,tipo:"application/pdf"}]}); });
+  const condividi=async r=>{ const f=new File([r.blob],r.nome,{type:"application/pdf"}); if(navigator.canShare&&navigator.canShare({files:[f]})){ await navigator.share({files:[f],title:titolo(r.d),text:testo(r.d)}).catch(()=>{}); return true; } return false; };
+  btn("Sh",async()=>{ const r=await prendi(); if(!await condividi(r)) scarica(r.blob,r.nome); });
+  btn("Wa",async()=>{ const r=await prendi(); if(matchMedia("(pointer:coarse)").matches&&await condividi(r)) return; // sul telefono: scegli WhatsApp dal menu di condivisione
+    scarica(r.blob,r.nome); const n=String(c?.cell||c?.tel||"").replace(/\D/g,""); const num=n?(n.startsWith("39")?n:"39"+n):"";
+    window.open(`https://wa.me/${num}?text=${encodeURIComponent(testo(r.d)+"\n(PDF allegato: "+r.nome+")")}`,"_blank"); toast("PDF scaricato: allegalo nella chat WhatsApp"); });
+}
 async function openDocDanea(id){
   openModal(`<div class="mh"><h2>Documento Danea</h2><span class="sp"></span><button class="x" data-close>×</button></div><div class="mb"><div class="empty">Carico…</div></div>`);
   let r; try{ r=await SEMI.req("storicodoc?id="+encodeURIComponent(id)); }catch(e){ $("#modal .mb").innerHTML=`<div class="banner err">${esc(e.message==="non trovato"?"Documento non presente nell'archivio Danea.":e.message||"errore")}</div>`; return; }
@@ -5544,7 +5597,8 @@ async function openDocDanea(id){
    ${(x.r||[]).length?`<table><thead><tr><th>Codice</th><th>Descrizione</th><th class="num">Q.tà</th>${soldi?`<th class="num">Prezzo</th><th class="num">Importo</th>`:""}</tr></thead><tbody>${x.r.map(q=>`<tr><td class="mono">${q[0]?`<a href="#" data-adc="${esc(q[0])}">${esc(q[0])}</a>`:""}</td><td>${esc(q[1]||"")}</td><td class="num">${q[2]?nf(q[2]):""}</td>${soldi?`<td class="num">${q[3]?eur(q[3]):""}</td><td class="num">${q[4]?eur(q[4]):""}</td>`:""}</tr>`).join("")}</tbody></table>`:`<div class="empty">Nessuna riga</div>`}
    ${soldi?`<div style="text-align:right;margin-top:10px">Imponibile <b>${eur(x.imp)}</b> · IVA <b>${eur(x.iva)}</b> · Totale <b>${eur(x.tot)}</b> <span class="sub">(Danea)</span></div>`:""}
    ${rel.length?`<h3 style="font-size:14px;margin:14px 0 6px">${x.inc?"Collegato a":"Comprende"}</h3><div class="olist" style="gap:6px">${rel.map(y=>`<button class="pki" data-adr="${esc(y.i)}" style="text-align:left"><span><b>${esc(arTipo(y.k)[0])} ${esc(y.n)}</b> del ${arFd(y.d)}${y.u?` · ${esc(y.u[1]||y.u[0]||"")}`:""}${y.esi?` · ${esc(y.esi)}`:""}</span></button>`).join("")}${(x.cmp||[]).length>rel.length&&!x.inc?`<div class="sub">…e altri ${x.cmp.length-rel.length}</div>`:""}</div>`:""}
-  </div><div class="mf">${c?`<button class="btn" id="adTutti">${ic("clipboard")}Tutti i documenti del cliente</button>`:""}<span class="sp"></span><button class="btn" data-close>Chiudi</button></div>`);
+  </div><div class="mf" style="flex-wrap:wrap">${docShareBar("ad")}${c?`<button class="btn" id="adTutti">${ic("clipboard")}Tutti i documenti del cliente</button>`:""}<span class="sp"></span><button class="btn" data-close>Chiudi</button></div>`);
+  bindDocShare("ad",[x],soldi,c);
   const a=$("#adCli"); if(a) a.onclick=e=>{ e.preventDefault(); openCliente(c); };
   const t=$("#adTutti"); if(t) t.onclick=()=>apriArchivioCliente(c);
   $("#modal").querySelectorAll("[data-adr]").forEach(b=>b.onclick=()=>openDocDanea(b.dataset.adr));
