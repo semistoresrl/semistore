@@ -629,7 +629,7 @@ textarea.winp{min-height:110px;font-size:20px}
 @media (max-width:700px){.prow{grid-template-columns:1fr auto;grid-template-areas:"f d" "s s";row-gap:2px}.pfrom{grid-area:f}.pdate{grid-area:d}.psub{grid-area:s;font-size:14px}}
 .phead{border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:10px;display:flex;flex-direction:column;gap:3px}
 .pspam{display:flex;gap:10px;background:#fde4e1;color:#8a2a18;border-radius:12px;padding:12px;margin:8px 0}.pspam.warn{background:#fff3c4;color:#6a5000}.pspam .i{width:24px;height:24px;flex:none}.pspam span{font-size:13px}
-.patt{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.pframe{width:100%;min-height:300px;border:0;background:#fff}.ptxt{white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.5;margin:0}
+.patt{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.pframe{width:100%;min-height:300px;border:0;background:#fff;display:block}.pzoom{display:flex;gap:6px;justify-content:flex-end;margin:4px 0}.ptxt{white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.5;margin:0}
 .pact{flex-wrap:wrap;gap:8px}
 .adm-only{display:none!important}html.is-admin .adm-only{display:flex!important}.vs-only{display:none!important}html.vede-soldi .vs-only{display:flex!important}html.semi-site:not(.vede-soldi) .soldi{display:none!important}
 .live{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:#fff;border-radius:22px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer;min-height:40px}
@@ -4852,7 +4852,7 @@ async function apriEmail(uid){
   const isSpam=cart.uso==="spam", sp=e.spam||{};
   const ind=l=>(l||[]).map(a=>`${esc(a.nome||"")} <span class="sub">&lt;${esc(a.email)}&gt;</span>`).join(", ");
   let html=e.html||""; Object.entries(e.cid||{}).forEach(([k,v])=>{ html=html.split("cid:"+k).join(v); });
-  const doc=img=>`<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: ${img?"https: http:":""}; font-src data:"><base target="_blank"><style>body{font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#222;margin:0;padding:4px;word-wrap:break-word}img{max-width:100%;height:auto}table{max-width:100%}</style>${html}`;
+  const doc=img=>`<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: ${img?"https: http:":""}; font-src data:"><base target="_blank"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{overflow-x:hidden}body{font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#222;margin:0;padding:4px;overflow-wrap:anywhere;word-break:break-word}*{box-sizing:border-box;max-width:100%!important}img{height:auto!important}table{width:auto!important;table-layout:auto!important}td,th{width:auto!important;min-width:0!important}pre{white-space:pre-wrap}</style>${html}`;
   const remote=/<img[^>]+src=["']?https?:/i.test(html);
   $("#modal").innerHTML=`<div class="mh"><h2 style="font-size:19px">${esc(e.oggetto||"(senza oggetto)")}</h2><span class="sp"></span><button class="x" data-close>×</button></div>
   <div class="mb">
@@ -4860,7 +4860,7 @@ async function apriEmail(uid){
     <div class="sub">A: ${ind(e.a)}${e.cc?.length?`<br>Cc: ${ind(e.cc)}`:""}${e.per?`<br>Arrivata a: <b>${esc(e.per)}</b> (indirizzo non ancora creato: puoi crearlo in Caselle)`:""}</div></div>
    ${isSpam||sp.segnato||/fail/i.test(sp.spf||"")?`<div class="pspam ${isSpam||sp.segnato?"":"warn"}">${ic("alert")}<div><b>${isSpam?"È nella cartella Spam":sp.segnato?"Il controllo la segna come spam":"Controllo mittente non superato"}</b><br><span>${sp.punti?`Punteggio spam ${esc(sp.punti)} (da 5 in su = spam) · `:""}SPF ${esc(sp.spf||"—")} · DKIM ${esc(sp.dkim||"—")}${sp.dmarc?" · DMARC "+esc(sp.dmarc):""}${sp.motivi?.length?"<br>Motivi: "+sp.motivi.map(esc).join(" · "):""}</span><br><small>Non aprire link o allegati se non conosci il mittente.</small></div></div>`:""}
    ${e.allegati?.length?`<div class="patt">${e.allegati.map(a=>`<a class="btn sm" href="${pUrl("allegato",{c:PO.c,f,uid,part:a.part})}" target="_blank" rel="noopener">${ic("clipboard")}${esc(a.nome)} <span class="sub">${a.dim>1e6?(a.dim/1e6).toFixed(1)+" MB":Math.max(1,Math.round(a.dim/1e3))+" KB"}</span></a>`).join("")}</div>`:""}
-   ${html?`${remote?`<div class="sub" id="pImgB" style="margin:6px 0">Immagini esterne bloccate per sicurezza. <button class="btn sm" id="pImg">Mostra immagini</button></div>`:""}<iframe class="pframe" id="pFr" sandbox="allow-popups allow-popups-to-escape-sandbox allow-same-origin" referrerpolicy="no-referrer"></iframe>`:`<pre class="ptxt">${esc(e.testo||"")}</pre>`}
+   ${html?`${remote?`<div class="sub" id="pImgB" style="margin:6px 0">Immagini esterne bloccate per sicurezza. <button class="btn sm" id="pImg">Mostra immagini</button></div>`:""}<div class="pzoom"><button class="btn sm" id="pZm" title="Testo più piccolo">A−</button><button class="btn sm" id="pZ0" title="Adatta allo schermo">Adatta</button><button class="btn sm" id="pZp" title="Testo più grande">A+</button></div><iframe class="pframe" id="pFr" sandbox="allow-popups allow-popups-to-escape-sandbox allow-same-origin" referrerpolicy="no-referrer"></iframe>`:`<pre class="ptxt">${esc(e.testo||"")}</pre>`}
   </div>
   <div class="mf pact"><button class="btn" id="pRe">${ic("return")}Rispondi</button>${(e.a?.length||0)+(e.cc?.length||0)>1?`<button class="btn" id="pRa">Rispondi a tutti</button>`:""}<button class="btn" id="pFw">${ic("send")}Inoltra</button>
    <span class="sp" style="flex:1"></span>
@@ -4869,7 +4869,15 @@ async function apriEmail(uid){
    <button class="btn ghost" id="pNl">Segna non letta</button><select id="pMv" class="btn"><option value="">Sposta in…</option>${cs.filter(x=>x.nome!==f).map(x=>`<option value="${esc(x.nome)}">${esc(x.vista)}</option>`).join("")}</select>
    <a class="btn ghost" href="${pUrl("originale",{c:PO.c,f,uid})}">Originale</a></div>`;
   $("#modal").querySelectorAll("[data-close]").forEach(b=>b.onclick=closeModal);
-  const fr=$("#pFr"); if(fr){ fr.srcdoc=doc(false); fr.onload=()=>{ try{ fr.style.height=Math.min(4000,fr.contentDocument.body.scrollHeight+30)+"px"; }catch(x){} }; const ib=$("#pImg"); if(ib) ib.onclick=()=>{ fr.srcdoc=doc(true); $("#pImgB").remove(); }; }
+  const fr=$("#pFr"); if(fr){ fr.srcdoc=doc(false);
+   // email leggibile sul telefono: si adatta alla larghezza dello schermo; A− / A+ per rimpicciolire o ingrandire
+   let zm=1, adatta=1;
+   const misura=()=>{ try{ const d=fr.contentDocument, b=d.body; b.style.zoom=""; const w=fr.clientWidth||1, sw=Math.max(b.scrollWidth,d.documentElement.scrollWidth);
+     adatta=sw>w+2?w/sw:1; b.style.zoom=String(adatta*zm); fr.style.height=Math.min(20000,Math.ceil(d.documentElement.scrollHeight*(CSS.supports("zoom","1")?1:adatta*zm))+30)+"px"; }catch(x){} };
+   fr.onload=()=>{ misura(); setTimeout(misura,400); try{ fr.contentDocument.querySelectorAll("img").forEach(i=>i.addEventListener("load",misura)); }catch(x){} };
+   const zb=(id,f)=>{ const b=$("#"+id); if(b) b.onclick=()=>{ zm=f(zm); misura(); }; };
+   zb("pZm",z=>Math.max(.5,+(z-.15).toFixed(2))); zb("pZp",z=>Math.min(2.5,+(z+.15).toFixed(2))); zb("pZ0",()=>1);
+   addEventListener("resize",misura); const ib=$("#pImg"); if(ib) ib.onclick=()=>{ fr.srcdoc=doc(true); $("#pImgB").remove(); }; }
   const azione=async(op,verso,msg)=>{ try{ await pPost("azione",{c:PO.c,f,uid,op,verso}); toast(msg); closeModal(); const L2=PO.liste[pChiave()]; if(L2&&!["letto","nonletto","stella","nostella"].includes(op)){ L2.mess=L2.mess.filter(m=>m.uid!==uid); L2.tot--; } if(op==="nonletto"&&r){ r.letto=false; } caricaCartelle(true); caricaCaselle(true); render(); }catch(x){ toast(x.message); } };
   const g=id=>$("#"+id);
   if(g("pSp")) g("pSp").onclick=()=>azione("spam",null,"Spostata in Spam");
