@@ -61,7 +61,7 @@ export async function onRequest({ request, env, params }) {
       const cf = (await caselleCf(dc)).map((x) => ({ id: 'cf-' + x.indirizzo, tipo: 'cf', email: `${x.indirizzo}@${DOMINIO}`, nome: x.nome, host: 'Cloudflare', porta: '', firma: x.firma, auto_on: !!x.auto_on, auto_oggetto: x.auto_oggetto, auto_testo: x.auto_testo, norisposta: !!x.norisposta, nuove: nn[x.indirizzo] || 0 }));
       return json({ caselle: [...cf, ...out] });
     }
-    if (p === 'caselle' && m === 'POST') {
+    if (p === 'caselle' && m === 'POST' && !String(body.azione || '').startsWith('cf')) {
       if (body.azione === 'elimina') { await d.prepare('DELETE FROM caselle WHERE id=?').bind(String(body.id)).run(); return json({ ok: true }); }
       const email = String(body.email || '').trim().toLowerCase();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: 'email non valida' }, 400);
