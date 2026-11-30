@@ -376,6 +376,22 @@ async function gestisci(ctx) {
     return json({ doc: r, righe, modifiche: mod });
   }
 
+  // pagamenti registrati in Danea (prima nota / scadenzario) per fatture e note: [id, saldato 0|1, pagato il, metodo, scadenza, residuo]
+  // Danea "saldata" vince sempre; "non saldata" non toglie un "Pagata" segnato a mano nell'app (mod=1).
+  if (p === 'pagamenti' && m === 'POST') {
+    const R = Array.isArray(body.righe) ? body.righe.slice(0, 5000) : [];
+    const st = [];
+    for (const r of R) {
+      const [id, sal, il, met, scad] = r; if (!/^D:[A-Z]:\d{4}:/.test(String(id))) continue;
+      if (sal) st.push(d.prepare("UPDATE cont_doc SET pagato=1, pagatoIl=?, metodo=COALESCE(NULLIF(?,''),metodo), scadenza=COALESCE(NULLIF(?,''),scadenza) WHERE id=? AND (pagato IS NOT 1 OR COALESCE(pagatoIl,'')<>? OR COALESCE(scadenza,'')<>COALESCE(NULLIF(?,''),scadenza,''))")
+        .bind(il || null, met || '', scad || '', id, il || '', scad || ''));
+      else st.push(d.prepare("UPDATE cont_doc SET pagato=CASE WHEN pagato=1 AND mod=1 THEN 1 ELSE 0 END, metodo=COALESCE(NULLIF(?,''),metodo), scadenza=COALESCE(NULLIF(?,''),scadenza) WHERE id=? AND (pagato IS NULL OR (pagato=1 AND COALESCE(mod,0)<>1) OR COALESCE(scadenza,'')<>COALESCE(NULLIF(?,''),scadenza,''))")
+        .bind(met || '', scad || '', id, scad || ''));
+    }
+    let n = 0;
+    for (let i = 0; i < st.length; i += 100) { const rr = await d.batch(st.slice(i, i + 100)); n += rr.reduce((a, x) => a + (x.meta?.changes || 0), 0); }
+    return json({ ok: true, ricevute: R.length, cambiate: n });
+  }
   if ((p === 'salva' || p === 'nuovo') && m === 'POST') {
     const campi = {};
     for (const k of EDIT) if (body.campi && body.campi[k] !== undefined) campi[k] = body.campi[k];

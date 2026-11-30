@@ -4989,7 +4989,7 @@ async function fattureCliente(c,tutte){
     return `<div class="sub">${av.length?"avviso: "+av.map(t).join(", "):""}${av.length&&so.length?" · ":""}${so.length?(so.length>1?so.length+" solleciti: ":"sollecito: ")+so.map(t).join(", "):""}</div>`; };
   $("#clFat").innerHTML=`<div class="panel" style="margin:0 0 12px"><h3 style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${ic("clock")} Fatture e scadenze<span class="sp" style="flex:1"></span>
      <button class="chip ${tutte?"":"on"}" data-ff="0">Da avvisare o sollecitare (${daFare.length})</button><button class="chip ${tutte?"on":""}" data-ff="1">Tutte (24 mesi, ${tutteF.length})</button></h3>
-    <div class="sub" style="margin-bottom:8px">Danea non registra gli incassi: segna <b>Pagata</b> le fatture già incassate, così non partono avvisi inutili. Le RiBa scadute si danno per incassate (le vedi in “Tutte”: se una torna insoluta, sollecitala). Scadenze dal pagamento del documento (${esc(tutteF[0]?.pag||c.pagamento||"—")}), sempre a fine mese.</div>
+    <div class="sub" style="margin-bottom:8px">Pagamenti presi da Danea a ogni aggiornamento (bonifici segnati saldati in Danea risultano pagati); quelli arrivati dopo segnali qui con <b>Pagata</b>. Le RiBa scadute si danno per incassate (Danea non le segna saldate) (le vedi in “Tutte”: se una torna insoluta, sollecitala). Scadenze dal pagamento del documento (${esc(tutteF[0]?.pag||c.pagamento||"—")}), sempre a fine mese.</div>
     ${scadute.length>1?`<button class="btn pri sm" id="fSolTutte" style="margin-bottom:8px">${ic("send")}Sollecita tutte le scadute (${scadute.length}) in un'email</button>`:""}
     <div id="fSelBar" style="display:none;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><b id="fSelN"></b><select id="fSelM"><option>Bonifico</option><option>RiBa</option><option>Contanti</option><option>Assegno</option><option>POS</option><option>Compensazione</option></select><button class="btn sm pri" id="fSelPag">${ic("check")}Segna pagate</button></div>
     ${L.length?`<table><thead><tr><th style="width:28px"><input type="checkbox" id="fSelT" title="Seleziona tutte"></th><th>Fattura</th><th class="num">Totale</th><th>Pagamento</th><th>Stato</th><th></th></tr></thead><tbody>${L.map((f,i)=>`<tr><td>${f.st==="pagata"?"":`<input type="checkbox" data-fsel="${i}">`}</td><td><b>n. ${esc(fNum(f.d.num,f.d.data))}</b> <span class="sub">del ${fmtG(new Date(f.d.data+"T12:00").getTime())}</span>${stoHtml(f)}</td><td class="num"><b>${fEur(f.tot)}</b></td><td class="sub">${esc(f.pag||"—")}</td><td>${stHtml(f)}</td>
@@ -5873,12 +5873,16 @@ async function applicaPacchetto(P,log,prog){
     await S.db.doc("tickets/"+t.id).update({stato:"Consegnato",consegnatoAt:now,prontoAt:t.prontoAt||now,updatedAt:now,storico:[...(t.storico||[]),{stato:"Consegnato",at:now,by:"Danea",nota:c}]}); out.chiuse++; }
   // 3. clienti (aggiornati e aggiunti; i dati scritti solo nell'app restano)
   log(`Clienti (${nf(P.clienti.length)})…`);
-  const per={}; P.clienti.forEach(c0=>{ const c={...c0}; const id="D"+String(c.cod).replace(/[^\w-]/g,""); delete c.cod; c.origine="danea"; c.updatedAt=now; (per[cliChunk(id)]=per[cliChunk(id)]||{})[id]=c; });
+  const per={}; P.clienti.forEach(c0=>{ const c={...c0}; const id="D"+String(c.cod).replace(/[^\w-]/g,""); delete c.cod; for(const k of ["email","pec","tel","cell","referente"]) if(!c[k]) delete c[k]; /* vuoto in Danea: non cancella quello scritto nell'app */ c.origine="danea"; c.updatedAt=now; (per[cliChunk(id)]=per[cliChunk(id)]||{})[id]=c; });
   let n=0; const ks=Object.keys(per); for(const k of ks){ await S.db.doc("clienti/"+k).merge({items:per[k]}); n++; prog(0.25+n/ks.length*0.1); }
   // 4. storico riparazioni per cliente
   log("Storico riparazioni nelle schede cliente…");
   const pr={}; for(const k in P.riparazioni){ let h=0; for(const ch of k) h=(h*31+ch.charCodeAt(0))>>>0; const g="s"+String(h%64).padStart(2,"0"); (pr[g]=pr[g]||{})[k]=P.riparazioni[k]; }
   n=0; const gs=Object.keys(pr); for(const g of gs){ await S.db.doc("storico/"+g).set({items:pr[g],al:P.al}); n++; prog(0.35+n/gs.length*0.05); }
+  // 4b. pagamenti delle fatture registrati in Danea (saldata, quando, come, scadenza)
+  if(P.pagamenti&&P.pagamenti.length){ log(`Pagamenti fatture (${nf(P.pagamenti.length)})…`); let ch=0;
+    for(let j=0;j<P.pagamenti.length;j+=2000){ try{ const r=await SEMI.post("conti/pagamenti",{righe:P.pagamenti.slice(j,j+2000)}); ch+=r.cambiate||0; }catch(e){ log("Pagamenti: "+e.message); break; } }
+    log(`Pagamenti aggiornati: ${nf(ch)}`); }
   // 5. archivio documenti
   const D=P.archivio, N=250; log(`Archivio documenti (${nf(D.length)})…`);
   for(i=0;i<D.length;i+=N){ let ok=false, err=""; for(let t=0;t<3&&!ok;t++){ try{ await SEMI.post("storicodoc",{docs:D.slice(i,i+N),reset:i===0,info:i+N>=D.length?{n:D.length,da:D[0].d,a:D[D.length-1].d,al:P.al,at:now}:undefined}); ok=true; }catch(e){ err=e.message; await new Promise(r=>setTimeout(r,1500)); } }

@@ -207,9 +207,25 @@ for i, r in T.items():
                         tel=a.get('cell') or a.get('tel') or '', tel2=a.get('tel') or '', modello=(u or ud).upper(), chiusa=chiuse.get(ID[i], '') if r[11] else ''))
 recenti.sort(key=lambda x: x['d'])
 
+# pagamenti delle fatture e note di vendita (prima nota / scadenzario Danea): saldata, quando, come, prossima scadenza, residuo
+# righe [id cont_doc "D:<tipo>:<anno>:<numero>", saldata 0|1, pagata il, metodo, scadenza, residuo]
+PN = collections.defaultdict(list)
+cur.execute('select "IDDoc","DataScad","DataPagam","Importo","Saldato","CategPagamento" from "TPrimaNota" where "IDDoc" is not null')
+for r in cur.fetchall(): PN[r[0]].append(r)
+pagamenti = []
+cur.execute('''select "IDDoc","TipoDoc","NumDoc","DataDoc","Pagam_Saldato","Pagam_UltimaDataPagam","Pagam_ImportoDaSaldare","Pagam_ForzaSaldato" from "TDocTestate" where "TipoDoc" in ('I','F','N') and "DataDoc">='2019-01-01' ''')
+for r in cur.fetchall():
+    rate = sorted(PN.get(r[0], []), key=lambda x: (x[1] or datetime.date(2999, 1, 1)))
+    sal = 1 if (r[4] or r[7]) else 0
+    aperta = [x for x in rate if not x[4]]
+    scad = str((aperta[0][1] if aperta else (rate[-1][1] if rate else None)) or '')[:10]
+    pagIl = str(r[5] or max([x[2] for x in rate if x[2]], default='') or '')[:10] if sal else ''
+    met = S(rate[-1][5]) if rate else ''
+    pagamenti.append(['D:%s:%s:%s' % (r[1], str(r[3])[:4], S(r[2])), sal, pagIl, met, scad, round(F(r[6]), 2) if not sal else 0])
+
 pac = dict(tipo='aggiornamento_danea', versione=1, al=ultima, creato=datetime.datetime.now().isoformat(timespec='seconds'), giorniAperte=GIORNI_APERTE,
-           numeri=numeri, aperte=aperte, recenti=recenti, vecchieNonChiuse=vecchie, chiuse=chiuse, clienti=clienti, riparazioni=rip, archivio=arch,
+           numeri=numeri, aperte=aperte, recenti=recenti, vecchieNonChiuse=vecchie, chiuse=chiuse, clienti=clienti, riparazioni=rip, archivio=arch, pagamenti=pagamenti,
            storicoArt=dict(righe=sa, info=dict(codici=len(codici), da=sa[0][2] if sa else '', a=sa[-1][2] if sa else '', righe=len(sa))))
 with gzip.open(out, 'wt', encoding='utf-8') as f: json.dump(pac, f, ensure_ascii=False, separators=(',', ':'))
 print(json.dumps(dict(al=ultima, numeri=numeri, aperte=len(aperte), recenti=len(recenti), statiAperte=collections.Counter(x['stato'] for x in aperte), tipiAperte=collections.Counter(x['tipo'] for x in aperte),
-                      vecchieNonChiuse=vecchie, chiuse=len(chiuse), clienti=len(clienti), clientiRip=len(rip), archivio=len(arch), storicoArt=len(sa), file=out, MB=round(os.path.getsize(out) / 1e6, 1)), ensure_ascii=False, indent=1))
+                      vecchieNonChiuse=vecchie, chiuse=len(chiuse), clienti=len(clienti), clientiRip=len(rip), archivio=len(arch), pagamenti=len(pagamenti), aperteDaPagare=sum(1 for x in pagamenti if not x[1]), storicoArt=len(sa), file=out, MB=round(os.path.getsize(out) / 1e6, 1)), ensure_ascii=False, indent=1))
