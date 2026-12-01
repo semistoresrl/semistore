@@ -100,11 +100,11 @@ async function v3json(c, path, corpo, opz, nome) {
     t = await r.text();
   } catch (e) { await opz.traccia?.(nome + ': nessuna risposta'); throw new Error('Sendcloud non risponde: riprova tra poco'); }
   finally { clearTimeout(timer); }
-  await opz.traccia?.(nome + ': ' + r.status + ' ' + t.slice(0, 250));
+  await opz.traccia?.(nome + ': ' + r.status + ' ' + t.slice(0, r.ok ? 250 : 1200));
   let j = null; try { j = JSON.parse(t); } catch {}
   return { status: r.status, ok: r.ok, j: j || {}, t };
 }
-const errV3 = (x) => { const e = x.j?.errors?.[0]; return (e ? [e.title, e.detail, e.source?.pointer].filter(Boolean).join(' – ') : '') || x.j?.message || x.t.slice(0, 200); };
+const errV3 = (x) => (x.j?.errors || []).map((e) => [e.title, e.detail, e.source?.pointer && e.source.pointer !== 'non_field_errors' ? '(' + e.source.pointer + ')' : ''].filter(Boolean).join(' ')).join(' · ') || x.j?.message || x.t.slice(0, 200);
 
 async function creaV3(c, o, p, peso, colli, opz, env) {
   const to = { name: p.name, address_line_1: [p.address, p.house_number !== 'snc' ? p.house_number : ''].filter(Boolean).join(' '), house_number: p.house_number !== 'snc' ? p.house_number : undefined,
