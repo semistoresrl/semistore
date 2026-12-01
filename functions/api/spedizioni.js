@@ -30,7 +30,7 @@ export async function onRequestGet({ request, env }) {
   }
   return json({ canali: canali(env, c), corriere: { ...maschera(c.corriere || { tipo: 'indirizzo' }), nome: nomeCorriere(c.corriere) },
     conti: u.ruolo === 'admin' ? maschera({ ebay: c.ebay || {}, amazon: c.amazon || {}, mercati: c.mercati || [] }) : null,
-    impostazioni: { ...IMP, ...(c.impostazioni || {}) }, mittente: c.mittenteTesto || '', ultimoImport: (await getImp(env, 'mp_import'))?.at || 0, admin: u.ruolo === 'admin' });
+    impostazioni: { ...IMP, ...(c.impostazioni || {}) }, mittente: c.mittenteTesto || '', ultimoImport: (await getImp(env, 'mp_import'))?.at || 0, admin: u.ruolo === 'admin', traccia: (await getImp(env, 'evadi_traccia')) || null });
 }
 
 const riassunto = (o) => ({ id: o.id, num: o.num, canale: o.canale, stato: o.stato, tracking: o.tracking || '', corriere: o.corriere || '', trackUrl: o.trackUrl || '', evaso: o.evaso || null });
