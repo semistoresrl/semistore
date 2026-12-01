@@ -64,8 +64,18 @@ export async function creaEtichetta(env, c, o, opz = {}) {
     total_order_value_currency: 'EUR', total_order_value: totale.toFixed(2), quantity: colli,
     ...(c.mittente ? { sender_address: Number(c.mittente) } : {}),
   };
-  const j = await chiamaJson(`${SC}/parcels`, { method: 'POST', headers: { authorization: auth(c), 'content-type': 'application/json' }, body: JSON.stringify({ parcel }) }, 'Sendcloud');
-  const pacchi = j.parcels || (j.parcel ? [j.parcel] : []);
+  // 01/12: se per questo ordine Sendcloud ha già un'etichetta (tentativo precedente interrotto) la riusa invece di comprarne un'altra
+  let pacchi = [];
+  if (parcel.order_number && !opz.nuova) {
+    try {
+      const e = await chiamaJson(`${SC}/parcels?order_number=${encodeURIComponent(parcel.order_number)}&limit=10`, { headers: { authorization: auth(c) } }, 'Sendcloud');
+      pacchi = (e.parcels || []).filter((p) => p.order_number === parcel.order_number && p.tracking_number && !/cancel/i.test(p.status?.message || '') && (p.label?.label_printer || (p.documents || []).some((x) => x.type === 'label')));
+    } catch { pacchi = []; }
+  }
+  if (!pacchi.length) {
+    const j = await chiamaJson(`${SC}/parcels`, { method: 'POST', headers: { authorization: auth(c), 'content-type': 'application/json' }, body: JSON.stringify({ parcel }) }, 'Sendcloud');
+    pacchi = j.parcels || (j.parcel ? [j.parcel] : []);
+  }
   if (!pacchi.length) throw new Error('Sendcloud non ha restituito la spedizione');
   const pdfs = [];
   for (const p of pacchi) {

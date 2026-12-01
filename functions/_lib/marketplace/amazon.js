@@ -89,8 +89,13 @@ export async function evadi(env, ordine, opz = {}) {
   const trk = opz.tracking || et.tracking, cor = opz.corriere || et.corriere;
   let righe = ordine.mp?.righe;
   if (!righe?.length) righe = ((await sp(c, 'GET', `/orders/v0/orders/${ordine.rif}/orderItems`)).payload?.OrderItems || []).map((r) => ({ orderItemId: r.OrderItemId, quantity: Number(r.QuantityOrdered) || 1 }));
-  await sp(c, 'POST', `/orders/v0/orders/${encodeURIComponent(ordine.rif)}/shipmentConfirmation`, {
+  try { await sp(c, 'POST', `/orders/v0/orders/${encodeURIComponent(ordine.rif)}/shipmentConfirmation`, {
     marketplaceId: IT, packageDetail: { packageReferenceId: '1', carrierCode: CODICI[cor] || cor || 'Other', ...(CODICI[cor] ? {} : { carrierName: cor || 'Corriere' }),
-      trackingNumber: String(trk).split(' ')[0], shipDate: new Date().toISOString(), orderItems: righe } });
+      trackingNumber: String(trk).split(' ')[0], shipDate: new Date().toISOString(), orderItems: righe } }); }
+  catch (e) {
+    // l'etichetta è già comprata: si salva comunque e il tracking ad Amazon si rimanda con «Scrivi tracking»
+    if (et.pdfs?.length || et.pdf) return { ...et, tracking: trk, corriere: cor, daConfermare: true, nota: 'Etichetta creata, ma Amazon non ha accettato il tracciamento (' + String(e.message || e).slice(0, 120) + '): riprova con «Scrivi tracking»' };
+    throw e;
+  }
   return { ...et, tracking: trk, corriere: cor, nota: 'Spedizione confermata su Amazon con il tracciamento', evaso: { marketplace: true } };
 }
