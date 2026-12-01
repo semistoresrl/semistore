@@ -162,6 +162,39 @@ In un esploso metti in "posizioni" solo i numeri segnati dal cliente, non tutti 
     });
   }
 
+  // 01/12: rimborso automatico su Stripe quando un ordine del sito viene annullato (o dal pulsante "Rimborsa su Stripe").
+  // Rimborsa quello che resta del pagamento (di solito tutto: articoli + spedizione). Una volta sola per ordine (idempotency-key).
+  if (p === 'rimborso' && m === 'POST') {
+    if (!admin) return json({ error: "solo l'amministratore può rimborsare" }, 403);
+    if (!env.STRIPE_SECRET_KEY) return json({ error: 'Stripe non configurato' }, 501);
+    const id = String(body.id || '');
+    const row = await d.prepare("SELECT d FROM docs WHERE c='ordiniWeb' AND id=?").bind(id).first();
+    const o = row?.d ? JSON.parse(row.d) : null;
+    if (!o) return json({ error: 'ordine non trovato' }, 404);
+    if (o.canale !== 'sito') return json({ error: 'solo gli ordini pagati sul sito si rimborsano da qui' }, 400);
+    if (o.stato !== 'Annullato') return json({ error: "prima annulla l'ordine" }, 400);
+    if (o.rimborsoStripe?.id) return json({ ok: true, gia: true, rimborso: o.rimborsoStripe });
+    const h = { authorization: `Bearer ${env.STRIPE_SECRET_KEY}` };
+    let pi = /^pi_/.test(String(o.rif || '')) ? String(o.rif) : '';
+    if (!pi && o.sessione) { const s = await (await fetch(`https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(o.sessione)}`, { headers: h })).json(); pi = s.payment_intent || ''; }
+    if (!pi) return json({ error: 'pagamento Stripe non trovato in questo ordine (manca il riferimento pi_…)' }, 400);
+    const f = new URLSearchParams({ payment_intent: pi, reason: 'requested_by_customer', 'metadata[ordine]': String(o.num || id), 'metadata[motivo]': 'ordine annullato' });
+    const r = await fetch('https://api.stripe.com/v1/refunds', { method: 'POST', headers: { ...h, 'content-type': 'application/x-www-form-urlencoded', 'idempotency-key': 'rimb-ord-' + id }, body: f });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      const msg = j.error?.code === 'charge_already_refunded' ? 'già rimborsato su Stripe' : (j.error?.message || 'errore ' + r.status);
+      if (j.error?.code !== 'charge_already_refunded') return json({ error: 'Stripe: ' + msg }, 502);
+      o.rimborsoStripe = { id: 'gia', importo: null, at: Date.now(), stato: 'succeeded', chi: io.nome };
+    } else o.rimborsoStripe = { id: j.id, importo: (j.amount || 0) / 100, at: Date.now(), stato: j.status, chi: io.nome };
+    o.pagato = false; o.rimborsato = true;
+    const u = Date.now();
+    await d.batch([
+      d.prepare("UPDATE docs SET d=?, u=?, chi=? WHERE c='ordiniWeb' AND id=?").bind(JSON.stringify(o), u, io.nome, id),
+      d.prepare('INSERT INTO registro(at,chi,nome,c,docid,op,d) VALUES(?,?,?,?,?,?,?)').bind(u, io.email, io.nome, 'ordiniWeb', id, 'rimborso', JSON.stringify({ rimborsoStripe: o.rimborsoStripe })),
+    ]);
+    return json({ ok: true, rimborso: o.rimborsoStripe });
+  }
+
   if (p === 'db' && m === 'GET') {
     const since = Number(new URL(request.url).searchParams.get('since') || 0);
     if (ctx.waitUntil) ctx.waitUntil(riprovaRicostruzione(env).catch(() => {}));

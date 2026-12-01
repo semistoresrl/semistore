@@ -3835,6 +3835,7 @@ function openOrdine(o){
      +((g.stato==="Spedito"||(g.consegna==="spedizione"&&g.tracking))?waBtn(g.tel,ordMsg(g,"spedito"),"Invia tracciamento"):"")
      +(trackUrl(g)?`<a class="btn" href="${esc(trackUrl(g))}" target="_blank" rel="noopener">${ic("truck")}Traccia</a>`:"")
      +(e?`<a class="btn" href="${esc(e)}" target="_blank" rel="noopener">${ic("ext")}${g.canale==="tiktok"?"Apri su TikTok":"Apri su Stripe"}</a>`:"")
+     +(id&&prevStato==="Annullato"&&g.canale==="sito"&&(/^pi_/.test(String(g.rif||""))||g.sessione)?(g.rimborsoStripe?`<span class="badge st-Annullato">Rimborsato${g.rimborsoStripe.importo!=null?" "+eur(g.rimborsoStripe.importo):""} su Stripe</span>`:`<button class="btn pri edit-only" id="oRimb">${ic("euro")}Rimborsa su Stripe</button>`):"")
      +(id&&SUL_SITO&&spSpedibile(g)&&g.stato!=="Annullato"?(g.evaso?.at?`<button class="btn" id="oEtR">${ic("truck")}Ristampa etichetta</button>${g.evaso.daConfermare?`<button class="btn pri edit-only" id="oEtT">${ic("barcode")}Scrivi tracking</button>`:""}`:g.stato==="Confermato"?`<button class="btn pri edit-only" id="oEtE">${ic("truck")}Evadi e stampa etichetta</button>`:""):"")
      +(id&&g.stato!=="Annullato"?`<button class="btn edit-only" id="oFatt">🧾 ${g.fattura?.numero?"Fattura n. "+esc(g.fattura.numero):"Fattura"}</button>`:"")+(g.preventivoId?`<button class="btn" id="oPrev">${ic("clipboard")}${esc(g.preventivoNum||"Preventivo")}</button>`:"")+(g.tel?`<a class="btn" href="tel:${esc(g.tel)}">${ic("phone")}${esc(g.tel)}</a>`:"");
     const fb=$("#oFatt"); if(fb) fb.onclick=async()=>{ const s=await salva(); if(s) openFatturaOrdine(s); };
@@ -3887,7 +3888,12 @@ function openOrdine(o){
     },isNew?"Ordine "+g.num+" registrato":scala?"Ordine salvato · articoli scalati dal magazzino":rientra?"Ordine annullato · articoli rientrati":"Ordine salvato");
     return ok?{...g,id:newId}:null;
   };
-  $("#oOk").onclick=async()=>{ if(await salva()) closeModal(); };
+  // 01/12: annullando un ordine del sito già pagato con carta parte da solo il rimborso su Stripe
+  const daRimb=g=>g&&g.canale==="sito"&&g.stato==="Annullato"&&(/^pi_/.test(String(g.rif||""))||g.sessione)&&!g.rimborsoStripe&&g.rimborsato!==true;
+  const rimborsa=async(oid,g)=>{ try{ const r=await SEMI.post("rimborso",{id:oid}); const x=r.rimborso||{}; toast(r.gia?"Ordine già rimborsato":"Rimborsati "+(x.importo!=null?eur(x.importo):"")+" su Stripe a "+(g.cliente||"cliente")+": arrivano sulla carta in 5–10 giorni"); return true; }
+    catch(e){ toast("Rimborso non riuscito: "+e.message+" · fallo da Stripe"); return false; } };
+  $("#oOk").onclick=async()=>{ const s=await salva(); if(!s) return; closeModal(); if(prevStato!=="Annullato"&&daRimb(s)&&s.pagato!==false&&isAdmin()) await rimborsa(s.id,s); };
+  { const rb=$("#oRimb"); if(rb) rb.onclick=async()=>{ rb.disabled=true; if(await rimborsa(id,o)) closeModal(); else rb.disabled=false; }; }
   const ann=$("#oAnn"); if(ann) ann.onclick=async()=>{ if(ann.dataset.sure!=="1"){ ann.dataset.sure="1"; ann.innerHTML=ic("alert")+"Conferma annullamento"; return; } o.stato="Annullato"; if(await salva()) closeModal(); };
   const rb=$("#oReso"); if(rb) rb.onclick=async()=>{ const g=await salva(); if(g) openReso(null,g); };
 }
