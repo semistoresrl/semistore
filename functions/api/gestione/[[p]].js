@@ -18,6 +18,14 @@ import { riprovaRicostruzione } from '../../_lib/ricostruzione.js';
 const MAX_FILE = 1_900_000;
 const nuovoId = () => casuale(10);
 
+// registro di sicurezza: accessi riusciti e falliti all'app (con IP e paese), conservati almeno 12 mesi nel registro
+async function traccia(d, request, email, op, extra) {
+  try {
+    const ip = request.headers.get('cf-connecting-ip') || '', paese = request.cf?.country || '', ua = (request.headers.get('user-agent') || '').slice(0, 160);
+    await d.prepare('INSERT INTO registro(at,chi,nome,c,docid,op,d) VALUES(?,?,?,?,?,?,?)').bind(Date.now(), email, email, 'sicurezza', email, op, JSON.stringify({ ip, paese, ua, ...extra })).run();
+  } catch (e) { /* il registro non deve bloccare l'accesso */ }
+}
+
 export async function onRequest(ctx) {
   try { return await gestisci(ctx); }
   catch (e) { // errore leggibile invece della pagina di Cloudflare
@@ -89,11 +97,13 @@ async function gestisci(ctx) {
     if (c.tentativi >= 5) return json({ error: 'troppi tentativi: chiedi un altro codice' }, 429);
     if (c.hash !== await sha(email + ':' + codice)) {
       await d.prepare('UPDATE codici SET tentativi=tentativi+1 WHERE email=?').bind(email).run();
+      await traccia(d, request, email, 'accesso-fallito', { tentativo: (c.tentativi || 0) + 1 });
       return json({ error: 'codice sbagliato' }, 401);
     }
     const u = await d.prepare('SELECT email,nome,ruolo FROM utenti WHERE email=? AND attivo=1').bind(email).first();
     if (!u) return json({ error: 'utente non attivo' }, 403);
     await d.prepare('DELETE FROM codici WHERE email=?').bind(email).run();
+    await traccia(d, request, email, 'accesso', {});
     return sessione(d, email, request, { utente: u });
   }
   if (p === 'esci' && m === 'POST') {
@@ -164,6 +174,21 @@ In un esploso metti in "posizioni" solo i numeri segnati dal cliente, non tutti 
 
   // 01/12: rimborso automatico su Stripe quando un ordine del sito viene annullato (o dal pulsante "Rimborsa su Stripe").
   // Rimborsa quello che resta del pagamento (di solito tutto: articoli + spedizione). Una volta sola per ordine (idempotency-key).
+  // controllo di sicurezza ogni due settimane: accessi falliti, accessi da fuori Italia, modifiche a utenti e chiavi
+  if (p === 'sicurezza' && m === 'GET') {
+    if (!admin) return json({ error: "solo per l'amministratore" }, 403);
+    const giorni = Math.min(400, Number(new URL(request.url).searchParams.get('giorni')) || 14), dal = Date.now() - giorni * 864e5;
+    const q = async (sql, ...b) => (await d.prepare(sql).bind(...b).all()).results || [];
+    const acc = await q("SELECT at, chi, op, d FROM registro WHERE c='sicurezza' AND at>=? ORDER BY at DESC LIMIT 500", dal);
+    const mod = await q("SELECT at, chi, c, docid, op FROM registro WHERE c IN ('utenti','impostazioni') AND at>=? ORDER BY at DESC LIMIT 200", dal);
+    const primo = await d.prepare('SELECT MIN(at) a FROM registro').first();
+    const x = acc.map((r) => ({ ...r, d: JSON.parse(r.d || '{}') }));
+    return json({ giorni, dal, registroDal: primo?.a || null,
+      accessi: x.filter((r) => r.op === 'accesso').length,
+      falliti: x.filter((r) => r.op === 'accesso-fallito').map((r) => ({ at: r.at, chi: r.chi, ip: r.d.ip, paese: r.d.paese })),
+      esteri: x.filter((r) => r.op === 'accesso' && r.d.paese && r.d.paese !== 'IT').map((r) => ({ at: r.at, chi: r.chi, ip: r.d.ip, paese: r.d.paese })),
+      modifiche: mod });
+  }
   if (p === 'rimborso' && m === 'POST') {
     if (!admin) return json({ error: "solo l'amministratore può rimborsare" }, 403);
     if (!env.STRIPE_SECRET_KEY) return json({ error: 'Stripe non configurato' }, 501);
