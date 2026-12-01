@@ -2008,7 +2008,7 @@ async function storicoRicambio(cod,box){ if(!box) return; cod=String(cod||"").to
   const q=(arr)=>arr.find(r=>String(r.codice).toUpperCase()===cod)||{};
   let html=`<div class="sub">Carico lo storico…</div>`; box.innerHTML=html;
   let dan=[], errD=""; if(window.SEMI&&SEMI.req){ try{ dan=(await SEMI.req("storicoart?c="+encodeURIComponent(cod))).righe||[]; }catch(e){ errD=e.message; } }
-  const TIPI={I:"Fattura",D:"DDT",B:"Banco",C:"Ordine cliente",R:"Rapporto",N:"Nota di credito",P:"Preventivo",F:"Fattura",O:"Ordine"};
+  const TIPI={G:"Riparazione",I:"Fattura",D:"DDT",B:"Banco",C:"Ordine cliente",R:"Rapporto",N:"Nota di credito",P:"Preventivo",F:"Fattura",O:"Ordine"};
   const tot=sch.length+ven.length+acq.length+dan.length;
   html=`<details open style="margin-top:8px"><summary style="cursor:pointer"><b>Storico del ricambio</b> <span class="sub">${tot} movimenti</span></summary>
    ${sch.length?`<div class="sub" style="margin:8px 0 4px"><b>Schede di riparazione (${sch.length})</b></div><table><tbody>${sch.slice(0,40).map(t=>{const r=q(t.ricambi);return `<tr data-rst="${esc(t.id)}" style="cursor:pointer"><td class="mono">${esc(t.num)}</td><td>${d(t.createdAt)}</td><td><b>${esc(t.cliente||"")}</b> <span class="sub">${esc(t.modello||"")}</span></td><td><span class="badge ${stCls(t.stato)}">${esc(t.stato)}</span></td><td class="num">×${r.qty||1}${vs&&r.prezzo?" · "+eur(r.prezzo):""}</td></tr>`}).join("")}</tbody></table>`:""}
