@@ -56,7 +56,6 @@ export async function creaEtichetta(env, c, o, opz = {}) {
   const peso = Number(opz.pesoKg) || (await pesoOrdine(env, o, Number(c.pesoKg) || 2));
   await opz.traccia?.('sendcloud: peso ' + peso);
   const colli = Math.max(1, Math.min(10, parseInt(opz.colli) || 1));
-  metodo = await metodoPerPeso(c, metodo, peso / colli);
   const totale = (o.righe || []).reduce((a, r) => a + (Number(r.qty) || 0) * (Number(r.prezzo) || 0), 0);
   const parcel = {
     name: String(o.cliente).slice(0, 75), company_name: o.azienda || '', address: via, house_number: civ || 'snc', address_2: o.ind2 || '',
@@ -66,28 +65,13 @@ export async function creaEtichetta(env, c, o, opz = {}) {
     total_order_value_currency: 'EUR', total_order_value: totale.toFixed(2), quantity: colli,
     ...(c.mittente ? { sender_address: Number(c.mittente) } : {}),
   };
-  // 01/12: se per questo ordine Sendcloud ha già un'etichetta (tentativo precedente interrotto) la riusa invece di comprarne un'altra
+  // l'etichetta già creata per lo stesso ordine la ritrova Sendcloud stesso (external_reference_id, risposta 409)
   let pacchi = [];
-  if (parcel.order_number && !opz.nuova) {
-    try {
-      const e = await chiamaJson(`${SC}/parcels?order_number=${encodeURIComponent(parcel.order_number)}&limit=10`, { headers: { authorization: auth(c) } }, 'Sendcloud');
-      pacchi = (e.parcels || []).filter((p) => p.order_number === parcel.order_number && p.tracking_number && !/cancel/i.test(p.status?.message || '') && (p.label?.label_printer || (p.documents || []).some((x) => x.type === 'label')));
-    } catch { pacchi = []; }
-  }
-  await opz.traccia?.('sendcloud: esistenti ' + pacchi.length);
   if (!pacchi.length) {
-    await opz.traccia?.('sendcloud: creo (servizio ' + metodo + ', ' + parcel.weight + ' kg)');
-    const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 25000);
-    let r, t;
-    try {
-      r = await fetch(`${SC}/parcels`, { method: 'POST', headers: { authorization: auth(c), 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ parcel }), signal: ctl.signal });
-      t = await r.text();
-    } catch (e) { await opz.traccia?.('sendcloud: nessuna risposta ' + String(e?.message || e).slice(0, 120)); throw new Error('Sendcloud non risponde: riprova tra poco (' + String(e?.message || e).slice(0, 80) + ')'); }
-    finally { clearTimeout(timer); }
-    await opz.traccia?.('sendcloud: risposta ' + r.status + ' ' + t.slice(0, 300));
-    let j = null; try { j = JSON.parse(t); } catch {}
-    if (!r.ok || !j) throw new Error('Sendcloud: ' + (j?.error?.message || j?.message || t.slice(0, 200) || 'errore') + ' (HTTP ' + r.status + ')');
-    pacchi = j.parcels || (j.parcel ? [j.parcel] : []);
+    // 01/12: l'account Sendcloud accetta solo l'API v3 (la v2 risponde 403 alla creazione)
+    const v3 = await creaV3(c, o, parcel, peso, colli, opz);
+    if (v3.pdfs) return v3;
+    pacchi = v3.pacchi;
   }
   if (!pacchi.length) throw new Error('Sendcloud non ha restituito la spedizione');
   await opz.traccia?.('sendcloud: creata ' + pacchi.map((p) => p.id).join(','));
@@ -102,4 +86,65 @@ export async function creaEtichetta(env, c, o, opz = {}) {
   const p0 = pacchi[0];
   return { pdfs, tracking: pacchi.map((p) => p.tracking_number).filter(Boolean).join(' '), corriere: nomeCor(p0.carrier?.code || p0.carrier),
     trackUrl: p0.tracking_url || '', rifCorriere: pacchi.map((p) => p.id).join(','), pesoKg: peso, colli };
+}
+
+
+// ---------- Sendcloud API v3: sceglie il servizio (stesso corriere di quello predefinito, il più economico) e crea la spedizione ----------
+const SC3 = 'https://panel.sendcloud.sc/api/v3';
+async function v3json(c, path, corpo, opz, nome) {
+  const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 25000);
+  let r, t;
+  try {
+    r = await fetch(SC3 + path, { method: corpo ? 'POST' : 'GET', headers: { authorization: auth(c), 'content-type': 'application/json', accept: 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined, signal: ctl.signal });
+    t = await r.text();
+  } catch (e) { await opz.traccia?.(nome + ': nessuna risposta'); throw new Error('Sendcloud non risponde: riprova tra poco'); }
+  finally { clearTimeout(timer); }
+  await opz.traccia?.(nome + ': ' + r.status + ' ' + t.slice(0, 250));
+  let j = null; try { j = JSON.parse(t); } catch {}
+  return { status: r.status, ok: r.ok, j: j || {}, t };
+}
+const errV3 = (x) => { const e = x.j?.errors?.[0]; return (e ? [e.title, e.detail, e.source?.pointer].filter(Boolean).join(' – ') : '') || x.j?.message || x.t.slice(0, 200); };
+
+async function creaV3(c, o, p, peso, colli, opz) {
+  const to = { name: p.name, address_line_1: [p.address, p.house_number !== 'snc' ? p.house_number : ''].filter(Boolean).join(' '), house_number: p.house_number !== 'snc' ? p.house_number : undefined,
+    address_line_2: p.address_2 || undefined, postal_code: p.postal_code, city: p.city, country_code: p.country,
+    ...(p.to_state ? { state_province_code: (p.country === 'IT' ? 'IT-' : '') + p.to_state } : {}), ...(p.telephone ? { phone_number: p.telephone } : {}), ...(p.email ? { email: p.email } : {}), ...(p.company_name ? { company_name: p.company_name } : {}) };
+  const pesoCollo = (peso / colli).toFixed(3);
+  // servizio: si cerca tra le opzioni v3 per questo pacco, stesso corriere del servizio scelto nelle impostazioni, il più economico
+  const so = await v3json(c, '/shipping-options', { from_address: { country_code: 'IT', postal_code: '80020' }, to_address: { country_code: to.country_code, postal_code: to.postal_code, city: to.city },
+    parcels: Array.from({ length: colli }, () => ({ weight: { value: pesoCollo, unit: 'kg' } })), calculate_quotes: true }, opz, 'sendcloud opzioni');
+  if (!so.ok) throw new Error('Sendcloud (servizi): ' + errV3(so));
+  const opzioni = (so.j.data || []).filter((x) => !x.requirements?.is_service_point_required && !x.functionalities?.signature && !x.functionalities?.age_check);
+  if (!opzioni.length) throw new Error('Sendcloud: nessun servizio disponibile per questo pacco (' + pesoCollo + ' kg)');
+  const voluto = String(c.metodoNome || '').toLowerCase();
+  const stessoCorriere = opzioni.filter((x) => voluto && (voluto.includes(String(x.carrier?.code || '').split('_')[0]) || voluto.includes(String(x.carrier?.name || '').toLowerCase().split(' ')[0])));
+  const prezzo = (x) => Number(x.quotes?.[0]?.price?.total?.value ?? 1e9);
+  const scelta = (stessoCorriere.length ? stessoCorriere : opzioni).sort((a, b) => prezzo(a) - prezzo(b))[0];
+  await opz.traccia?.('sendcloud: servizio ' + scelta.code + ' (' + (scelta.name || '') + ') ' + (prezzo(scelta) < 1e9 ? prezzo(scelta) + ' €' : ''));
+  const corpo = {
+    label_details: { mime_type: 'application/pdf', dpi: 203 },
+    from_address: c.mittente ? { sender_address_id: Number(c.mittente) } : { name: 'SE.M.I. S.R.L.', company_name: 'Semi Store', address_line_1: 'Viale G. Marconi 225', house_number: '225', postal_code: '80020', city: 'Casavatore', country_code: 'IT', phone_number: '+390815536604', email: 'info@semistore.it' },
+    to_address: to,
+    ship_with: { type: 'shipping_option_code', properties: { shipping_option_code: scelta.code, ...(scelta.contract?.id ? { contract_id: scelta.contract.id } : {}) } },
+    order_number: p.order_number || undefined, external_reference_id: 'semi-' + (o.id || p.order_number),
+    total_order_price: { currency: 'EUR', value: p.total_order_value },
+    parcels: Array.from({ length: colli }, () => ({ weight: { value: pesoCollo, unit: 'kg' } })),
+  };
+  const r = await v3json(c, '/shipments/announce', corpo, opz, 'sendcloud crea');
+  if (!r.ok && r.status !== 409) throw new Error('Sendcloud: ' + errV3(r));
+  const d = r.j.data || {};
+  const pacchi = d.parcels || [];
+  if (!pacchi.length) throw new Error('Sendcloud non ha restituito la spedizione');
+  const pdfs = [];
+  for (const x of pacchi) {
+    if (x.label_file) { pdfs.push(Uint8Array.from(atob(x.label_file), (ch) => ch.charCodeAt(0))); continue; }
+    const link = (x.documents || []).find((z) => z.type === 'label')?.link;
+    if (!link) throw new Error('Sendcloud: etichetta non pronta per la spedizione ' + x.id);
+    const lr = await fetch(link + (link.includes('?') ? '&' : '?') + 'paper_size=a6&dpi=203', { headers: { authorization: auth(c), accept: 'application/pdf' } });
+    if (!lr.ok) throw new Error('Sendcloud: etichetta non scaricabile (HTTP ' + lr.status + ')');
+    pdfs.push(new Uint8Array(await lr.arrayBuffer()));
+  }
+  const p0 = pacchi[0];
+  return { pdfs, tracking: pacchi.map((x) => x.tracking_number).filter(Boolean).join(' '), corriere: nomeCor(d.carrier?.code || scelta.carrier?.code), trackUrl: p0.tracking_url || '',
+    rifCorriere: pacchi.map((x) => x.id).join(','), pesoKg: peso, colli };
 }

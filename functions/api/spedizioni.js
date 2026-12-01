@@ -133,6 +133,7 @@ export async function onRequestPost({ request, env }) {
     if (b.azione === 'metodi') return json({ ok: true, metodi: await metodi(c.corriere), mittenti: await mittenti(c.corriere) });
     return json({ error: 'azione non valida' }, 400);
   } catch (e) {
-    return json({ error: e.message }, 502);
+    // non 502: Cloudflare sostituisce le risposte 502 con la sua pagina e il messaggio si perde
+    return json({ error: e.message }, 422);
   }
 }
