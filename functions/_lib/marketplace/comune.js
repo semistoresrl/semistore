@@ -119,7 +119,7 @@ export async function ordineMpInApp(env, x) {
       storico: [{ at: x.at || now, stato: x.stato || 'Confermato', by: null, da: x.canaleNome || x.canale }], mp: x.mp || {} };
   } else {
     g = { ...prima, mp: { ...(prima.mp || {}), ...(x.mp || {}) } };
-    for (const k of ['tel', 'email', 'ind', 'cap', 'citta', 'prov']) if (!g[k] && x[k]) g[k] = x[k];
+    if (!prima.piiRimossi) for (const k of ['tel', 'email', 'ind', 'cap', 'citta', 'prov']) if (!g[k] && x[k]) g[k] = x[k];
   }
   // stato dal marketplace: solo in avanti (o annullato)
   const ORD = ['Da confermare', 'Confermato', 'Pronto', 'Spedito', 'Consegnato'];
@@ -204,4 +204,30 @@ export async function chiamaJson(url, init = {}, nome = 'servizio') {
     const e = new Error(`${nome}: ${msg || 'errore'} (HTTP ${r.status})`); e.status = r.status; e.dati = j; throw e;
   }
   return j ?? {};
+}
+
+// Piano di sicurezza dei dati: i dati personali dei clienti dei marketplace (nome, telefono, email, via)
+// si tolgono 30 giorni dopo la spedizione o la consegna; restano città, CAP, provincia e numero d'ordine.
+// Gira al massimo una volta al giorno (la chiama il cron della posta ogni 5 minuti).
+export async function pulisciDatiClienti(env, { forza = false } = {}) {
+  const ultimo = (await getImp(env, 'pii_pulizia')) || {};
+  if (!forza && ultimo.at && Date.now() - ultimo.at < 20 * 3600e3) return { saltato: true };
+  const d = await gdb(env), limite = Date.now() - 30 * 864e5;
+  const righe = (await d.prepare(`SELECT id, d FROM docs WHERE c='ordiniWeb' AND json_extract(d,'$.canale') IN ('amazon','ebay','tiktok','manomano','leroymerlin')
+    AND json_extract(d,'$.piiRimossi') IS NULL AND json_extract(d,'$.stato') IN ('Spedito','Consegnato','Annullato')`).all()).results || [];
+  let n = 0;
+  for (const r of righe) {
+    const o = JSON.parse(r.d || '{}');
+    const quando = Number(o.consegnatoAt || o.speditoAt || o.evaso?.at || o.at || 0);
+    if (!quando || quando > limite) continue;
+    o.cliente = 'Cliente ' + (o.canaleNome || o.canale); o.tel = ''; o.email = ''; o.ind = ''; o.piiRimossi = Date.now();
+    if (o.evaso) { delete o.evaso.indirizzo; }
+    await d.batch([
+      d.prepare("UPDATE docs SET d=?, u=?, chi=? WHERE c='ordiniWeb' AND id=?").bind(JSON.stringify(o), Date.now(), 'pulizia automatica', r.id),
+      d.prepare('INSERT INTO registro(at,chi,nome,c,docid,op,d) VALUES(?,?,?,?,?,?,?)').bind(Date.now(), 'sistema', 'pulizia automatica', 'ordiniWeb', r.id, 'pii-rimossi', '{"motivo":"30 giorni dopo la spedizione"}'),
+    ]);
+    n++;
+  }
+  await setImp(env, 'pii_pulizia', { at: Date.now(), rimossi: n });
+  return { rimossi: n };
 }
