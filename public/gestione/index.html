@@ -973,7 +973,8 @@ const ivaDi=x=>Math.round(((Number(x)||0)-netto(x))*100)/100;
 function totali(t){
   const ricL=(t.ricambi||[]).reduce((a,p)=>a+(Number(p.qty)||0)*(Number(p.prezzo)||0),0);
   const costo=(t.ricambi||[]).reduce((a,p)=>a+(Number(p.qty)||0)*(Number(p.costo)||0),0);
-  const sc=Math.min(100,Math.max(0,Number(t.scontoRic)||0)), scV=Math.round(ricL*sc)/100, ric=Math.round((ricL-scV)*100)/100;
+  const ricSc=(t.ricambi||[]).filter(p=>!p.cond).reduce((a,p)=>a+(Number(p.qty)||0)*(Number(p.prezzo)||0),0); // le righe con prezzo da condizione del cliente non prendono lo sconto generico
+  const sc=Math.min(100,Math.max(0,Number(t.scontoRic)||0)), scV=Math.round(ricSc*sc)/100, ric=Math.round((ricL-scV)*100)/100;
   const mo=t.manodopera!=null&&t.manodopera!==""?(Number(t.manodopera)||0):(Number(t.ore)||0)*(Number(t.tariffa??S.cfg.tariffa)||0);
   const totale=Math.round((ric+mo)*100)/100, imponibile=Math.round(totale/1.22*100)/100;
   // valori netti (IVA esclusa) per stampa e messaggi: in archivio i prezzi restano IVA inclusa
@@ -1421,7 +1422,7 @@ function vLavorazioni(){
 function tTable(list){
   if(!list.length) return `<div class="panel"><div class="empty">Nessuna scheda. Crea la prima con “Nuova scheda”.</div></div>`;
   return `<table><thead><tr><th>N°</th><th>Ingresso</th><th>Cliente</th><th>Utensile</th><th>Tipo</th><th>Stato</th><th>Tecnico</th><th class="num">Totale</th><th></th></tr></thead><tbody>
-  ${list.map(t=>`<tr class="click" data-open="${esc(t.id)}"><td class="mono">${esc(t.num)}</td><td>${fmtD(t.createdAt)}</td><td>${esc(t.cliente)}<div class="sub">${esc(t.tel||"")}${t.cliFin?" · per "+esc(t.cliFin):""}${t.ddtNum?" · DDT "+esc(t.ddtNum):""}</div></td><td><b>${esc(t.modello)}</b><div class="mono" style="color:var(--muted)">${esc(t.matricola||"")}</div></td><td><span class="tg ${t.tipo==="garanzia"?"gar":"pag"}">${t.tipo==="garanzia"?"GAR":"PAG"}</span></td><td><span class="badge ${stCls(t.stato)}">${esc(t.stato)}</span></td><td>${esc(t.tecnico||"—")}</td><td class="num">${t.tipo==="garanzia"?"—":eur(totali(t).totale)}</td><td><button class="btn sm ghost" data-bol="${esc(t.id)}" title="Stampa bollino">${ic("tag")}</button><button class="btn sm ghost" data-sch="${esc(t.id)}" title="Stampa scheda A4">${ic("clipboard")}</button></td></tr>`).join("")}
+  ${list.map(t=>`<tr class="click" data-open="${esc(t.id)}"><td class="mono">${esc(t.num)}</td><td>${fmtD(t.createdAt)}</td><td>${esc(t.cliente)}<div class="sub">${esc(t.tel||"")}${t.cliFin?" · per "+esc(t.cliFin):""}${t.ddtNum?" · DDT "+esc(t.ddtNum):""}</div></td><td><b>${esc(t.modello)}</b><div class="mono" style="color:var(--muted)">${esc(t.matricola||"")}</div></td><td><span class="tg ${t.tipo==="garanzia"?"gar":"pag"}">${t.tipo==="garanzia"?"GAR":"PAG"}</span></td><td><span class="badge ${stCls(t.stato)}">${esc(t.stato)}</span></td><td>${esc(t.tecnico||"—")}</td><td class="num">${t.tipo==="garanzia"?"—":eur(totali(t).totale)}</td><td><button class="btn sm ghost" data-bol="${esc(t.id)}" title="Stampa bollino">${ic("tag")}</button><button class="btn sm ghost" data-sch="${esc(t.id)}" title="Stampa scheda A4">${ic("clipboard")}</button><button class="btn sm ghost" data-ddt="${esc(t.id)}" title="Stampa DDT">${ic("truck")}</button></td></tr>`).join("")}
   </tbody></table>`;
 }
 function vSchede(){ return header("Archivio schede","Tutte le schede di assistenza, cercabili per cliente, modello o matricola",`<button class="btn pri edit-only" data-act="new">＋ Nuova scheda</button>`)+filtBar(true)+tTable(filtered()); }
@@ -1966,6 +1967,91 @@ function cercaRicambi(q){
   for(const d of S.ricDW.values()){ const s=sc(d.codice,d.descr); if(s) add(d.codice,s); }
   return [...set.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,60).map(([c])=>infoRicambio(c));
 }
+/* =====================================================================
+   01/12: STORICO DEL RICAMBIO, PREZZO CLIENTE, CONDIZIONI PER CLIENTE, DDT
+   ===================================================================== */
+// condizioni del cliente: [{su:"tutto"|"marca"|"categoria"|"tipo"|"prefisso", val, modo:"sconto"|"ricarico", pct}]
+// la prima che vale per l'articolo decide il prezzo (sconto sul listino IVA inclusa, oppure ricarico sul costo + IVA)
+const COND_SU={tutto:"Tutti gli articoli",marca:"Marca",categoria:"Categoria",tipo:"Tipo (ricambio, utensile…)",prefisso:"Codice che inizia con"};
+function condCli(c,codice){ const L=(c&&Array.isArray(c.condizioni))?c.condizioni:[]; if(!L.length) return null;
+  const it=itm(codice)||{}, cod=String(codice||"").toUpperCase(), low=v=>String(v||"").trim().toLowerCase();
+  return L.find(r=>{ const v=low(r.val); if(r.su==="tutto") return true; if(!v) return false;
+    if(r.su==="marca") return low(it.marca)===v||(!it.marca&&v==="dewalt"&&/^(N|NA|[0-9]{6}-|DT|DCB|DWS|DWE|DCD|DCF|DCH|DCG|DCS)/.test(cod));
+    if(r.su==="categoria") return low(it.cat).includes(v); if(r.su==="tipo") return low(it.tipo)===v; if(r.su==="prefisso") return cod.startsWith(v.toUpperCase()); return false; })||null; }
+// prezzo IVA inclusa per il cliente: null se nessuna condizione vale
+function prezzoConCond(c,codice,base,costo){ const r=condCli(c,codice); if(!r) return null; const pct=Number(r.pct)||0;
+  if(r.modo==="ricarico"){ const k=Number(costo)||Number(itm(codice)?.costo)||0; if(!k) return null; return {prezzo:Math.round(k*1.22*(1+pct/100)*100)/100,label:`costo +${pct}%`}; }
+  const b=Number(base)||0; if(!b) return null; return {prezzo:Math.round(b*(1-pct/100)*100)/100,label:`sconto ${pct}%`}; }
+function condTesto(r){ return `${COND_SU[r.su]||r.su}${r.su!=="tutto"?" "+esc(r.val||""):""}: <b>${r.modo==="ricarico"?"costo + "+(Number(r.pct)||0)+"%":"sconto "+(Number(r.pct)||0)+"%"}</b>`; }
+// editor delle condizioni nella scheda cliente
+function condEditor(c){ const L=(c.condizioni||[]).slice();
+  const riga=(r,i)=>`<tr><td>${condTesto(r)}</td><td class="num edit-only"><button class="btn sm ghost" data-cdx="${i}">Togli</button></td></tr>`;
+  return `<h3 style="font-size:14px;margin:16px 0 6px">Listini e sconti del cliente <span class="sub">(${L.length})</span></h3>
+   <p class="sub" style="margin:0 0 6px">Valgono per schede, ricambi e prezzi: vale la prima regola che riguarda l'articolo. Lo sconto generico del cliente resta per gli articoli senza regola.</p>
+   ${L.length?`<table><tbody id="cdL">${L.map(riga).join("")}</tbody></table>`:`<div class="sub" id="cdL">Nessuna condizione: prezzi di listino${scontoNum(c.sconto)?` con sconto ricambi ${scontoNum(c.sconto)}%`:""}.</div>`}
+   <div class="f edit-only" style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end;margin-top:8px">
+    <label class="fl">Su<select id="cdSu">${Object.entries(COND_SU).map(([k,t])=>`<option value="${k}">${t}</option>`).join("")}</select></label>
+    <label class="fl">Valore<input id="cdVal" placeholder="es. DEWALT, Ricambi, N, utensile" list="cdValL" style="width:150px"><datalist id="cdValL">${[...new Set(allItems().flatMap(x=>[x.marca,x.cat,x.tipo]).filter(Boolean))].slice(0,200).map(v=>`<option value="${esc(v)}">`).join("")}</datalist></label>
+    <label class="fl">Prezzo<select id="cdModo"><option value="sconto">Sconto sul listino</option><option value="ricarico">Ricarico sul costo</option></select></label>
+    <label class="fl">%<input id="cdPct" type="number" step="0.5" min="0" style="width:80px"></label>
+    <button class="btn" id="cdAdd" type="button">${ic("check")}Aggiungi</button></div>`; }
+function bindCondEditor(c){ const save=async L=>{ if(await write(()=>S.db.doc("clienti/"+cliChunk(c.id)).merge({items:{[c.id]:{condizioni:L,updatedAt:Date.now()}}}),"Condizioni del cliente salvate")){ c.condizioni=L; closeModal(); openCliente(c); } };
+  const a=$("#cdAdd"); if(a) a.onclick=()=>{ const r={su:$("#cdSu").value,val:$("#cdVal").value.trim(),modo:$("#cdModo").value,pct:Number($("#cdPct").value)||0};
+    if(r.su!=="tutto"&&!r.val){ toast("Scrivi a quali articoli si applica"); return; } if(!r.pct&&r.modo==="sconto"){ toast("Scrivi la percentuale"); return; } save([...(c.condizioni||[]),r]); };
+  $("#modal").querySelectorAll("[data-cdx]").forEach(b=>b.onclick=()=>{ const L=(c.condizioni||[]).slice(); L.splice(+b.dataset.cdx,1); save(L); }); }
+
+// storico completo di un ricambio: schede, vendite, ordini al fornitore (app) + documenti Danea
+async function storicoRicambio(cod,box){ if(!box) return; cod=String(cod||"").toUpperCase(); const vs=vediSoldi(), d=x=>x?fmtG(x):"";
+  const sch=S.tickets.filter(t=>(t.ricambi||[]).some(r=>String(r.codice).toUpperCase()===cod)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  const ven=S.ordiniWeb.filter(o=>(o.righe||[]).some(r=>String(r.codice).toUpperCase()===cod)).sort((a,b)=>(b.at||0)-(a.at||0));
+  const acq=(S.ordini||[]).filter(o=>(o.righe||[]).some(r=>String(r.codice).toUpperCase()===cod)).sort((a,b)=>(b.inviatoAt||b.createdAt||0)-(a.inviatoAt||a.createdAt||0));
+  const q=(arr)=>arr.find(r=>String(r.codice).toUpperCase()===cod)||{};
+  let html=`<div class="sub">Carico lo storico…</div>`; box.innerHTML=html;
+  let dan=[], errD=""; if(window.SEMI&&SEMI.req){ try{ dan=(await SEMI.req("storicoart?c="+encodeURIComponent(cod))).righe||[]; }catch(e){ errD=e.message; } }
+  const TIPI={I:"Fattura",D:"DDT",B:"Banco",C:"Ordine cliente",R:"Rapporto",N:"Nota di credito",P:"Preventivo",F:"Fattura",O:"Ordine"};
+  const tot=sch.length+ven.length+acq.length+dan.length;
+  html=`<details open style="margin-top:8px"><summary style="cursor:pointer"><b>Storico del ricambio</b> <span class="sub">${tot} movimenti</span></summary>
+   ${sch.length?`<div class="sub" style="margin:8px 0 4px"><b>Schede di riparazione (${sch.length})</b></div><table><tbody>${sch.slice(0,40).map(t=>{const r=q(t.ricambi);return `<tr data-rst="${esc(t.id)}" style="cursor:pointer"><td class="mono">${esc(t.num)}</td><td>${d(t.createdAt)}</td><td><b>${esc(t.cliente||"")}</b> <span class="sub">${esc(t.modello||"")}</span></td><td><span class="badge ${stCls(t.stato)}">${esc(t.stato)}</span></td><td class="num">×${r.qty||1}${vs&&r.prezzo?" · "+eur(r.prezzo):""}</td></tr>`}).join("")}</tbody></table>`:""}
+   ${ven.length?`<div class="sub" style="margin:8px 0 4px"><b>Vendite e ordini clienti (${ven.length})</b></div><table><tbody>${ven.slice(0,40).map(o=>{const r=q(o.righe);return `<tr data-rso="${esc(o.id)}" style="cursor:pointer"><td class="mono">${esc(o.num)}</td><td>${d(o.at)}</td><td><b>${esc(o.cliente||"")}</b> <span class="sub">${esc(CANALI[o.canale]||o.canale||"")}</span></td><td>${esc(o.stato||"")}</td><td class="num">×${r.qty||1}${vs&&r.prezzo?" · "+eur(r.prezzo):""}</td></tr>`}).join("")}</tbody></table>`:""}
+   ${acq.length?`<div class="sub" style="margin:8px 0 4px"><b>Ordini al fornitore (${acq.length})</b></div><table><tbody>${acq.slice(0,20).map(o=>{const r=q(o.righe);return `<tr><td class="mono">${esc(o.ordineVault||o.rif||"")}</td><td>${d(o.inviatoAt||o.createdAt)}</td><td>${esc(o.stato||"")}</td><td class="sub">${(r.schede||[]).map(esc).join(" ")}</td><td class="num">×${r.qty||1}${vs&&r.prezzo?" · costo "+eur(r.prezzo):""}</td></tr>`}).join("")}</tbody></table>`:""}
+   ${dan.length?`<div class="sub" style="margin:8px 0 4px"><b>Documenti Danea (${dan.length})</b></div><div class="tts"><table><tbody>${dan.slice(0,60).map(r=>`<tr><td>${esc(TIPI[r.tipo]||r.tipo||"")} <span class="mono">${esc(r.num||"")}</span></td><td>${esc(String(r.data||"").split("-").reverse().join("/"))}</td><td><b>${esc(r.nome||r.cli||"")}</b></td><td class="num">×${r.qta||1}${r.prezzo!=null&&vs?" · "+eur(r.prezzo)+(r.sconti?" sc. "+esc(r.sconti):""):""}</td></tr>`).join("")}</tbody></table></div>${dan.length>60?`<div class="sub">…e altri ${dan.length-60}: vedi Storico codice</div>`:""}`:errD?`<div class="sub">Danea: ${esc(errD)}</div>`:""}
+   ${!tot?`<div class="sub" style="margin-top:6px">Nessun movimento trovato per ${esc(cod)}.</div>`:""}</details>`;
+  box.innerHTML=html;
+  box.querySelectorAll("[data-rst]").forEach(r=>r.onclick=()=>openTicket(S.tickets.find(t=>t.id===r.dataset.rst)));
+  box.querySelectorAll("[data-rso]").forEach(r=>r.onclick=()=>openOrdine(S.ordiniWeb.find(o=>o.id===r.dataset.rso)));
+}
+
+// DDT stampabile da ogni ordine e da ogni scheda (numero = numero dell'ordine o della scheda, sezionale dell'app)
+function ddtHtml(x){ const oggi=new Date(); const dt=x.data?new Date(x.data):oggi;
+  const righe=(x.righe||[]).filter(r=>Number(r.qty)>0||r.descr);
+  return `<!doctype html><html lang="it"><head><meta charset="utf-8"><title>DDT ${esc(x.num)}</title><style>
+  @page{size:A4;margin:12mm}body{font:12px/1.35 Arial,sans-serif;color:#111;margin:0}h1{font-size:18px;margin:0}.g{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+  .b{border:1px solid #333;border-radius:4px;padding:8px;min-height:70px}.l{font-size:10px;text-transform:uppercase;color:#555;margin-bottom:3px}table{width:100%;border-collapse:collapse;margin-top:8px}
+  th,td{border:1px solid #333;padding:5px;text-align:left;vertical-align:top}th{background:#eee;font-size:10px;text-transform:uppercase}.n{text-align:right;width:60px}.f{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+  .f .b{min-height:46px}.no-print{margin:10px 0}@media print{.no-print{display:none}}</style></head><body>
+  <div class="no-print"><button onclick="print()">Stampa</button></div>
+  <div style="display:flex;justify-content:space-between;align-items:flex-start"><div><h1>SE.M.I. S.R.L.</h1><div>Semi Store · Viale G. Marconi 225 · 80020 Casavatore (NA)<br>Sede legale: Centro Direzionale Isola E7, 80143 Napoli (NA)<br>P.IVA e C.F. 07149740636 · Tel. 081 553 6604 · info@semistore.it</div></div>
+  <div style="text-align:right"><h1>DOCUMENTO DI TRASPORTO</h1><div style="font-size:14px">D.D.T. n. <b>${esc(x.num)}</b> del <b>${dt.toLocaleDateString("it-IT")}</b></div><div class="l" style="margin-top:4px">D.P.R. 472/1996</div></div></div>
+  <div class="g"><div class="b"><div class="l">Destinatario</div><b>${esc(x.cliente||"")}</b><br>${esc(x.ind||"")}<br>${esc([x.cap,x.citta,x.prov?"("+x.prov+")":""].filter(Boolean).join(" "))}${x.piva?`<br>P.IVA/C.F. ${esc(x.piva)}`:""}${x.tel?`<br>Tel. ${esc(x.tel)}`:""}</div>
+   <div class="b"><div class="l">Luogo di destinazione</div>${esc(x.dest||[x.ind,x.cap,x.citta,x.prov].filter(Boolean).join(" ")||"come destinatario")}<div class="l" style="margin-top:8px">Causale del trasporto</div><b>${esc(x.causale||"Vendita")}</b>${x.rif?`<div class="l" style="margin-top:8px">Riferimento</div>${esc(x.rif)}`:""}</div></div>
+  <table><thead><tr><th style="width:120px">Codice</th><th>Descrizione</th><th class="n">Q.tà</th><th class="n">U.M.</th></tr></thead><tbody>
+   ${righe.map(r=>`<tr><td>${esc(r.codice||"")}</td><td>${esc(r.descr||"")}</td><td class="n">${esc(String(r.qty||1))}</td><td class="n">PZ</td></tr>`).join("")}</tbody></table>
+  ${x.note?`<p><b>Note:</b> ${esc(x.note)}</p>`:""}
+  <div class="f"><div class="b"><div class="l">Trasporto a cura</div>${esc(x.cura||"Mittente")}</div><div class="b"><div class="l">Vettore</div>${esc(x.vettore||"")}${x.tracking?`<br>Tracking ${esc(x.tracking)}`:""}</div><div class="b"><div class="l">Porto</div>${esc(x.porto||"Franco")}</div>
+   <div class="b"><div class="l">Aspetto dei beni</div>${esc(x.aspetto||"Scatola")}</div><div class="b"><div class="l">Colli</div>${esc(String(x.colli||1))}</div><div class="b"><div class="l">Peso (kg)</div>${esc(x.peso?String(x.peso):"")}</div>
+   <div class="b"><div class="l">Data e ora inizio trasporto</div></div><div class="b"><div class="l">Firma conducente / vettore</div></div><div class="b"><div class="l">Firma destinatario</div></div></div>
+  </body></html>`; }
+function stampaDdt(x){ const w=window.open("","_blank"); if(!w){ toast("Il browser ha bloccato la finestra: consenti i popup per semistore.it"); return; } w.document.open(); w.document.write(ddtHtml(x)); w.document.close(); }
+function ddtDaOrdine(o){ return {num:o.num,data:o.evaso?.at||o.at,cliente:o.azienda||o.cliente,ind:o.ind,cap:o.cap,citta:o.citta,prov:o.prov,piva:o.piva,tel:o.tel,causale:"Vendita",
+  rif:[CANALI[o.canale]||o.canale,o.rif].filter(Boolean).join(" "),righe:(o.righe||[]).map(r=>({codice:r.codice,descr:r.descr,qty:r.qty})),cura:o.consegna==="ritiro"?"Destinatario":o.consegna==="spedizione"?"Vettore":"Mittente",
+  vettore:o.consegna==="ritiro"?"":(o.corriere||""),tracking:o.tracking,colli:o.evaso?.colli||1,peso:o.evaso?.pesoKg||"",porto:"Franco",note:o.note&&!/importato in automatico/.test(o.note)?o.note:""}; }
+function ddtDaScheda(t){ const ric=(t.ricambi||[]).filter(r=>Number(r.qty)>0);
+  return {num:t.num,data:t.consegnatoAt||t.prontoAt||Date.now(),cliente:t.cliente,ind:t.ind,cap:t.cap,citta:t.citta,prov:t.prov,piva:t.piva,tel:t.tel,
+  causale:/RESO|NON RIP/i.test(String(t.esito||""))||t.stato==="Reso"?"Reso non riparato":t.tipo==="garanzia"?"Reso dopo riparazione in garanzia":"Reso dopo riparazione",
+  rif:[`Scheda ${t.num}`,t.ddtNum?`vs. DDT ${t.ddtNum}${t.ddtData?" del "+t.ddtData.split("-").reverse().join("/"):""}`:""].filter(Boolean).join(" · "),
+  righe:[{codice:t.modello||"",descr:`Utensile riparato ${t.modello||""}${t.matricola?" matr. "+t.matricola:""}`.trim(),qty:1},...ric.map(r=>({codice:r.codice,descr:"Ricambio montato: "+(r.descr||""),qty:r.qty}))],
+  cura:t.spedizione||t.tracking?"Vettore":"Destinatario",vettore:t.corriere||"",tracking:t.tracking||"",colli:1,porto:"Franco",note:t.cliFin?"Cliente finale: "+t.cliFin:""}; }
+
 function vRicambi(){
   const q=S.rq.trim(), Q=q.toUpperCase(), res=cercaRicambi(q);
   const conosciuti=new Set(); allItems().forEach(r=>r.tipo==="ricambio"&&conosciuti.add(r.codice.toUpperCase()));
@@ -1983,6 +2069,8 @@ function vRicambi(){
        <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px">
         ${m?`<span class="badge ${m.giacenza>0?"st-Pronto":""}">${m.giacenza>0?"A magazzino: "+nf(m.giacenza):"A magazzino: 0"}${m.ubic?" · "+esc(m.ubic):""}</span>`:`<span class="badge">Non a magazzino</span>`}
         ${r.prezzo?`<span class="badge st-In_diagnosi" title="Prezzo guida DEWALT Service, IVA esclusa${r.prezzoAt?", letto il "+fmtD(r.prezzoAt):""}">Prezzo guida ${eur(r.prezzo)} + IVA</span>`:""}
+        ${(()=>{ const it=itm(r.codice), pub=Number(it?.prezzo)||(r.prezzo?Math.round(r.prezzo*1.22*100)/100:0); if(!pub) return ""; const c=S.rCli&&S.clienti.get(S.rCli), pc=c&&prezzoConCond(c,r.codice,pub,m?.costo), mg=c&&!pc?maggListino(c):0, sc=c&&!pc?scontoNum(c.sconto):0, pcl=pc?pc.prezzo:c?Math.round(conMagg(pub,mg)*(1-sc/100)*100)/100:0;
+          return `<span class="badge st-Pronto" title="Prezzo al pubblico IVA inclusa">Prezzo cliente ${eur(pub)}</span>${c?`<span class="badge" style="background:#fff4d6" title="${esc(c.nome)}">Per ${esc(c.nome)}: <b>${eur(pcl)}</b> ${pc?esc(pc.label):[mg?"listino 2 +"+mg+"%":"",sc?"sconto "+sc+"%":""].filter(Boolean).join(" · ")||"listino"}</span>`:""}`; })()}
         ${m&&m.costo?`<span class="badge" title="Ultimo costo netto DEWALT">Costo netto ${eur(m.costo)}</span>`:""}
         ${r.dw?.stato?`<span class="badge">${esc(r.dw.stato)}</span>`:""}
         ${r.sost?`<span class="tag-s">SOSTITUITO DA ${esc(r.sost)}</span>`:""}
@@ -1993,10 +2081,12 @@ function vRicambi(){
        <a class="btn sm" href="${sdParte(r.codice)}" target="_blank" rel="noopener">DEWALT Service ↗</a></div></div>
       ${usi.length?`<details style="margin-top:8px" ${usi.length<=6?"open":""}><summary class="sub" style="cursor:pointer">Montato su ${usi.length} ${usi.length===1?"modello":"modelli"}</summary>
        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${usi.map(u=>`<a class="badge" style="text-decoration:none" href="${sdCerca(u.modello)}" target="_blank" rel="noopener" title="${u.dalla==="distinta"?"Dalla distinta salvata":"Dalla scheda ricambio"}${u.stato?" · "+esc(u.stato):""}${u.fine?" · fine produzione "+esc(u.fine):""}">${esc(u.modello)}${u.type?" T"+esc(u.type):""}${u.pos?" · pos. "+esc(u.pos):""}${u.qty>1?" ×"+u.qty:""}</a>`).join("")}</div></details>`:""}
+      <div class="ricSt" data-ricst="${esc(r.codice)}"></div>
     </div>`; };
   return header("Cerca ricambio","Scrivi un codice ricambio, una descrizione o un modello: cerca nel magazzino, nelle distinte salvate e su DEWALT Service",
     `<button class="btn edit-only" id="rEsp">⇩ Importa distinta modello</button>`)+
   `<div class="gs" style="max-width:none;margin-bottom:16px">${ic("search")}<input type="search" id="rq" placeholder="Es. NA369742, mandrino, DCD805…" value="${esc(S.rq)}" autocomplete="off" style="font-size:17px;padding:14px 14px 14px 42px"></div>
+  <div style="display:flex;gap:8px;align-items:center;margin:-6px 0 14px;flex-wrap:wrap;position:relative"><span class="sub">Prezzo per il cliente:</span><input id="rCli" placeholder="Nome, telefono o P.IVA del cliente" value="${esc(S.rCli&&S.clienti.get(S.rCli)?.nome||"")}" style="max-width:320px" autocomplete="off"><div class="acl" id="rCliL"></div>${S.rCli?`<button class="btn sm ghost" id="rCliX" type="button">togli</button>`:""}</div>
   ${q.length<2?`<div class="kpis">`:`<div class="kpis" style="display:none">`}<div class="kpi"><div class="l">Codici nell'archivio</div><div class="v">${nf(conosciuti.size)}</div><div class="s">magazzino + distinte + schede</div></div>
    <div class="kpi"><div class="l">Con prezzo guida</div><div class="v">${nf(conPrezzo.size)}</div><div class="s">da ${nf(S.esplosi.size)} distinte salvate</div></div>
    <div class="kpi"><div class="l">Schede ricambio</div><div class="v">${nf(S.ricDW.size)}</div><div class="s">importate da DEWALT Service</div></div></div>
@@ -2026,6 +2116,9 @@ function bindRicambi(){
   const esp=$("#rEsp"); if(esp) esp.onclick=()=>openEsploso("","");
   m.querySelectorAll("[data-rgo]").forEach(b=>b.onclick=()=>{S.rq=b.dataset.rgo; render(); window.scrollTo(0,0)});
   m.querySelectorAll("[data-rfo]").forEach(b=>b.onclick=()=>{ const i=infoRicambio(b.dataset.rfo); addToFoglio([{codice:i.codice,descr:i.descr,qty:1,prezzo:Number(i.mag?.costo)||i.prezzo||0}],null); });
+  const boxes=[...m.querySelectorAll("[data-ricst]")]; const qU=S.rq.trim().toUpperCase(); const ex=boxes.find(b=>b.dataset.ricst===qU); (ex?[ex]:boxes.slice(0,1)).forEach(b=>storicoRicambio(b.dataset.ricst,b));
+  boxes.filter(b=>!b.innerHTML).forEach(b=>{ b.innerHTML=`<button class="btn sm ghost" type="button">Storico del ricambio</button>`; b.firstChild.onclick=()=>storicoRicambio(b.dataset.ricst,b); });
+  suggCli($("#rCli"),$("#rCliL"),c=>{ S.rCli=c.id||""; render(); }); const rx=$("#rCliX"); if(rx) rx.onclick=()=>{ S.rCli=""; render(); };
   const rq=$("#rq"); if(rq){ rq.onkeydown=e=>{ if(e.key==="Enter"){ e.preventDefault(); clearTimeout(rq._t); S.rq=rq.value; render(); } }; if(!S._rqFocus){ S._rqFocus=1; setTimeout(()=>rq.focus(),0);} }
 }
 
@@ -2140,6 +2233,7 @@ function bindView(){
   m.querySelectorAll("[data-open]").forEach(el=>el.onclick=()=>openTicket(S.tickets.find(t=>t.id===el.dataset.open)));
   m.querySelectorAll("[data-bol]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); const t=S.tickets.find(x=>x.id===b.dataset.bol); if(t) stampaBollino(t); });
   m.querySelectorAll("[data-sch]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); const t=S.tickets.find(x=>x.id===b.dataset.sch); if(t) stampaScheda(t); });
+  m.querySelectorAll("[data-ddt]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); const t=S.tickets.find(x=>x.id===b.dataset.ddt); if(t) stampaDdt(ddtDaScheda(t)); });
   m.querySelectorAll("[data-lay]").forEach(b=>b.onclick=()=>{S.layout=b.dataset.lay;render()});
   m.querySelectorAll("[data-bst]").forEach(b=>b.onclick=()=>{S.bSt=b.dataset.bst;S.bStMan=1;render()});
   m.querySelectorAll("[data-rg]").forEach(b=>b.onclick=async e=>{ e.stopPropagation(); const t=S.tickets.find(x=>x.id===b.dataset.rg); if(!t) return; const now=Date.now();
@@ -3334,7 +3428,7 @@ function openTicket(t, fromReq, draft){
   <div class="mf">
     ${!isNew?`<button class="btn danger edit-only" id="tDel" style="margin-right:auto">Elimina</button>`:""}
     <button class="btn" data-close>Chiudi</button>
-    ${!isNew?`<button class="btn" id="tBol" type="button">${ic("tag")}Stampa bollino</button><button class="btn" id="tSch" type="button">${ic("clipboard")}Stampa scheda</button><button class="btn" id="tWa" type="button">${ic("chat")}WhatsApp</button>`:""}
+    ${!isNew?`<button class="btn" id="tBol" type="button">${ic("tag")}Stampa bollino</button><button class="btn" id="tSch" type="button">${ic("clipboard")}Stampa scheda</button><button class="btn" id="tDdt" type="button">${ic("truck")}DDT</button><button class="btn" id="tWa" type="button">${ic("chat")}WhatsApp</button>`:""}
     ${isNew?`<button class="btn edit-only" id="tSaveBol" type="button">${ic("tag")}Apri e stampa bollino</button>`:""}
     <button class="btn pri edit-only" id="tSave">${isNew?"Apri scheda":"Salva"}</button>
   </div>`);
@@ -3354,7 +3448,7 @@ function openTicket(t, fromReq, draft){
     $("#pRows").querySelectorAll("[data-des]").forEach(x=>x.oninput=()=>{rows[x.dataset.des].descr=x.value});
     $("#pRows").querySelectorAll("[data-cod]").forEach(x=>{ const fill=()=>{ const i=+x.dataset.cod, c=x.value.trim().toUpperCase(); if(!c||!x.isConnected||x._fatto) return; x._fatto=1; const inf=infoRic(c);
         const ex=rows.findIndex((q,j)=>j!==i&&q.codice===inf.codice); if(ex>=0){ rows[ex].qty+=rows[i].qty||1; rows.splice(i,1); drawRows(); return; }
-        Object.assign(rows[i],{codice:inf.codice,descr:inf.descr||rows[i].descr||"(fuori magazzino)",prezzo:inf.prezzo?conMagg(inf.prezzo,magg):(rows[i].prezzo||0),...(inf.prezzo?{base:inf.prezzo}:{}),costo:inf.costo,nuova:false}); if(!inf.trovato) toast(c+": non lo trovo, scrivi descrizione e prezzo"); drawRows(); };
+        Object.assign(rows[i],{codice:inf.codice,descr:inf.descr||rows[i].descr||"(fuori magazzino)",prezzo:inf.prezzo?conMagg(inf.prezzo,magg):(rows[i].prezzo||0),...(inf.prezzo?{base:inf.prezzo}:{}),costo:inf.costo,nuova:false}); condRighe(); if(!inf.trovato) toast(c+": non lo trovo, scrivi descrizione e prezzo"); drawRows(); };
       x.onchange=fill; x.onkeydown=e=>{ if(e.key==="Enter"){ e.preventDefault(); fill(); } }; });
     drawTot();
   };
@@ -3364,13 +3458,15 @@ function openTicket(t, fromReq, draft){
   ["#tMo","#tSc","#tTipo"].forEach(s=>$(s).addEventListener("input",drawTot));
   // ---- cliente: ricerca in archivio e compilazione automatica ----
   let cliId=t.cliId||"", magg=t.maggRic!=null?Number(t.maggRic)||0:maggListino(t.cliId&&S.clienti.get(t.cliId));
+  const condRighe=()=>{ const c=cliId&&S.clienti.get(cliId); let n=0; rows.forEach(r=>{ const b=r.base!=null?Number(r.base):Number(r.prezzo)||0; const pc=c&&prezzoConCond(c,r.codice,b,r.costo);
+      if(pc){ if(r.base==null) r.base=b; r.prezzo=pc.prezzo; r.cond=pc.label; n++; } else if(r.cond){ delete r.cond; if(r.base!=null) r.prezzo=conMagg(r.base,magg); } }); return n; };
   const ripreza=m=>{ if(m===magg) return; rows.forEach(p=>{ if(Number(p.prezzo)>0){ const b=p.base!=null?Number(p.base):Math.round(Number(p.prezzo)/(1+magg/100)*100)/100; p.base=b; p.prezzo=conMagg(b,m); } }); magg=m; drawRows(); };
   const drawCliInfo=()=>{ const c=cliId&&S.clienti.get(cliId), box=$("#cliInfo"); if(!box) return;
     box.innerHTML=c?`<span class="badge st-Pronto">${ic("user")}Cliente in archivio${c.origine==="danea"?" (Danea)":""}</span>${scontoNum(c.sconto)?` <span class="badge">sconto ricambi ${scontoNum(c.sconto)}%</span>`:""}${storicoDi(c).length?` <span class="badge">${storicoDi(c).length} riparazioni in Danea</span>`:""}${c.listino?` <span class="${maggListino(c)?"badge":"sub"}">${maggListino(c)?`Listino 2: ricambi +${maggListino(c)}%`:"listino "+esc(c.listino)}</span>`:""} <button class="btn sm ghost" id="cliOff" type="button">scollega</button>`:"";
     const o=$("#cliOff"); if(o) o.onclick=()=>{ cliId=""; ripreza(0); drawCliInfo(); }; };
   const scegliCli=c=>{ const set=(id,v)=>{ if(v) $(id).value=v; };
     $("#tCli").value=c.nome||$("#tCli").value; set("#tTel",c.tel||c.cell); set("#tMail",c.email); set("#tPiva",c.piva||c.cf); set("#tInd",c.ind); set("#tCitta",c.citta); set("#tProv",c.prov); set("#tCap",c.cap);
-    if(c.id){ cliId=c.id; const sc=scontoNum(c.sconto); if(sc) $("#tSc").value=sc; ripreza(maggListino(c)); drawTot(); }
+    if(c.id){ cliId=c.id; const sc=scontoNum(c.sconto); if(sc) $("#tSc").value=sc; ripreza(maggListino(c)); if(condRighe()){ drawRows(); toast(`${c.nome}: prezzi dei ricambi dalle condizioni del cliente`); } drawTot(); }
     $("#cliSug").innerHTML=""; drawCliInfo(); };
   const sugCli=e=>{ const v=e.target.value; if(cliId&&e.target.id==="tCli") { const c=S.clienti.get(cliId); if(c&&normNome(c.nome)!==normNome(v)) { cliId=""; drawCliInfo(); } }
     const l=cercaCli(v); $("#cliSug").innerHTML=l.length?`<div class="sub" style="margin:8px 0 4px">Cliente già conosciuto? Tocca per compilare:</div><div class="olist" style="gap:6px">${l.map((c,i)=>`<button type="button" class="pki" data-cs="${i}" style="text-align:left"><span>${cliRiga(c)}</span></button>`).join("")}</div>`:"";
@@ -3442,7 +3538,7 @@ function openTicket(t, fromReq, draft){
   const ps=$("#pSearch"), pl=$("#pList");
   const addPart=(r,free,ep)=>{ if(r&&r.sostDa&&itm(r.sostDa)){ toast(`${r.codice} è sostituito da ${r.sostDa}: uso il nuovo codice`); r=itm(r.sostDa); }
     const inf=infoRic(r?r.codice:free);
-    const ex=rows.find(p=>p.codice===inf.codice); if(ex){ex.qty++;} else rows.push({codice:inf.codice,descr:inf.descr||ep?.descr||"(fuori magazzino)",qty:1,base:inf.prezzo||Number(ep?.prezzo)||0,prezzo:conMagg(inf.prezzo||Number(ep?.prezzo)||0,magg),costo:inf.costo||(r?0:Number(ep?.prezzo)||0)}); ps.value=""; pl.style.display="none"; drawRows(); drawUsual(); };
+    const ex=rows.find(p=>p.codice===inf.codice); if(ex){ex.qty++;} else rows.push({codice:inf.codice,descr:inf.descr||ep?.descr||"(fuori magazzino)",qty:1,base:inf.prezzo||Number(ep?.prezzo)||0,prezzo:conMagg(inf.prezzo||Number(ep?.prezzo)||0,magg),costo:inf.costo||(r?0:Number(ep?.prezzo)||0)}); condRighe(); ps.value=""; pl.style.display="none"; drawRows(); drawUsual(); };
   ps.oninput=()=>{ clearTimeout(ps._t); ps._t=setTimeout(()=>ps._cerca(),100); };
   ps._cerca=()=>{ const q=ps.value.toLowerCase().trim(); if(q.length<2){pl.style.display="none";return}
     const mod=($("#tMod").value||"").toLowerCase().trim();
@@ -3464,6 +3560,7 @@ function openTicket(t, fromReq, draft){
   drawRows(); drawEsp(); drawUsual();
   const bol=$("#tBol"); if(bol) bol.onclick=()=>{ snapshotForm(); stampaBollino({...t,stato}); };
   const sch=$("#tSch"); if(sch) sch.onclick=()=>{ snapshotForm(); stampaScheda({...t,stato}); };
+  const tdd=$("#tDdt"); if(tdd) tdd.onclick=()=>{ snapshotForm(); stampaDdt(ddtDaScheda({...t,stato,ricambi:rows})); };
   const twa=$("#tWa"); if(twa) twa.onclick=()=>{ snapshotForm(); waScheda({...t,stato}); };
 
   const del=$("#tDel"); if(del){ let armed=false; del.onclick=async()=>{ if(!armed){armed=true;del.textContent="Confermi? I ricambi tornano a magazzino";return}
@@ -3837,7 +3934,9 @@ function openOrdine(o){
      +(e?`<a class="btn" href="${esc(e)}" target="_blank" rel="noopener">${ic("ext")}${g.canale==="tiktok"?"Apri su TikTok":"Apri su Stripe"}</a>`:"")
      +(id&&prevStato==="Annullato"&&g.canale==="sito"&&(/^pi_/.test(String(g.rif||""))||g.sessione)?(g.rimborsoStripe?`<span class="badge st-Annullato">Rimborsato${g.rimborsoStripe.importo!=null?" "+eur(g.rimborsoStripe.importo):""} su Stripe</span>`:`<button class="btn pri edit-only" id="oRimb">${ic("euro")}Rimborsa su Stripe</button>`):"")
      +(id&&SUL_SITO&&spSpedibile(g)&&g.stato!=="Annullato"?(g.evaso?.at?`<button class="btn" id="oEtR">${ic("truck")}Ristampa etichetta</button>${g.evaso.daConfermare?`<button class="btn pri edit-only" id="oEtT">${ic("barcode")}Scrivi tracking</button>`:""}`:g.stato==="Confermato"?`<button class="btn pri edit-only" id="oEtE">${ic("truck")}Evadi e stampa etichetta</button>`:""):"")
+     +(id?`<button class="btn" id="oDdt">${ic("truck")}DDT</button>`:"")
      +(id&&g.stato!=="Annullato"?`<button class="btn edit-only" id="oFatt">🧾 ${g.fattura?.numero?"Fattura n. "+esc(g.fattura.numero):"Fattura"}</button>`:"")+(g.preventivoId?`<button class="btn" id="oPrev">${ic("clipboard")}${esc(g.preventivoNum||"Preventivo")}</button>`:"")+(g.tel?`<a class="btn" href="tel:${esc(g.tel)}">${ic("phone")}${esc(g.tel)}</a>`:"");
+    const db=$("#oDdt"); if(db) db.onclick=()=>stampaDdt(ddtDaOrdine({...gather(),id}));
     const fb=$("#oFatt"); if(fb) fb.onclick=async()=>{ const s=await salva(); if(s) openFatturaOrdine(s); };
     const eE=$("#oEtE"); if(eE) eE.onclick=async()=>{ const s=await salva(); if(s){ closeModal(); openEvadi([S.ordiniWeb.find(x=>x.id===id)||{...s,id}]); } };
     const eR=$("#oEtR"); if(eR) eR.onclick=()=>ristampaEtichetta({...g,id});
@@ -5984,6 +6083,7 @@ function openCliente(c){
    </div>
    ${c.id?`<div class="f" style="display:flex;gap:8px;align-items:flex-end;margin-bottom:12px"><label class="fl" style="flex:1">Modalità di pagamento del cliente<input id="clPag" list="clPagL" value="${esc(c.pagamento||"")}" placeholder="es. Rimessa diretta, Bonifico 30 gg d.f., RiBa 30/60 gg f.m."></label>
     <datalist id="clPagL">${modiPagamento().map(m=>`<option value="${esc(m)}">`).join("")}</datalist><button class="btn edit-only" id="clPagS" type="button">${ic("check")}Salva</button></div>`:""}
+   ${c.id?condEditor(c):""}
    ${daneaBox(c,pi).replace(/<h3[^>]*>Riparazioni in Danea[\s\S]*$/,"")}
    ${Object.keys(stAnni).length?H("Riparazioni per anno")+`<div class="tts"><table><thead><tr><th>Anno</th><th class="num">Riparazioni</th>${vs?`<th class="num">Importo</th>`:""}</tr></thead><tbody>${Object.keys(stAnni).sort().reverse().map(y=>`<tr><td>${y}</td><td class="num">${stAnni[y].n}</td>${vs?`<td class="num">${eur(stAnni[y].t)}</td>`:""}</tr>`).join("")}</tbody></table></div>`:""}
    ${utL.length?H("Utensili del cliente",utL.length)+`<div class="chips">${utL.slice(0,40).map(([k,e])=>`<span class="chip" title="ultima ${fmtDay(e.last)}">${esc(k)}${e.n>1?` <small>×${e.n}</small>`:""}</span>`).join("")}${utL.length>40?`<span class="sub">…e altri ${utL.length-40}</span>`:""}</div>`:""}
@@ -6002,7 +6102,7 @@ function openCliente(c){
   $("#clV").onclick=()=>{ closeModal(); wizVendo(null,c); };
   $("#clSch").onclick=()=>{ closeModal(); openTicket(null,null,{stato:"Ricevuto",tipo:"pagamento",ricambi:[],ore:0,tariffa:S.cfg.tariffa,createdAt:Date.now(),storico:[],origine:"banco",cliente:c.nome,tel:c.tel||c.cell||"",email:c.email||"",piva:c.piva||c.cf||"",ind:c.ind||"",cap:c.cap||"",citta:c.citta||"",prov:c.prov||"",cliId:c.id||""}); };
   $("#clPrev").onclick=()=>{ closeModal(); const p=pvNuovo(); Object.assign(p,{cliente:c.nome,tel:c.tel||c.cell||"",email:c.email||"",piva:c.piva||c.cf||"",ind:[c.ind,c.cap,c.citta,c.prov].filter(Boolean).join(" "),cliId:c.id||""}); openPreventivo(p); };
-  affScheda(c);
+  affScheda(c); if(c.id) bindCondEditor(c);
   const ca=$("#clArch"); if(ca) ca.onclick=()=>apriArchivioCliente(c);
   fattureCliente(c);
   const ps=$("#clPagS"); if(ps) ps.onclick=async()=>{ const v=$("#clPag").value.trim();
