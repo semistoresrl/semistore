@@ -3,6 +3,7 @@
 //  - "sendcloud": un solo account per BRT, GLS, Poste, SDA, InPost… L'etichetta vera, con tracking, la crea Sendcloud.
 //  - "indirizzo": nessun contratto collegato. L'app stampa un'etichetta mittente/destinatario e il tracking si scrive a mano.
 import { chiamaJson, viaCivico, pesoOrdine } from './comune.js';
+import { getImp, setImp } from '../db.js';
 
 const SC = 'https://panel.sendcloud.sc/api/v2';
 const auth = (c) => 'Basic ' + btoa(`${c.publicKey}:${c.secretKey}`);
@@ -69,7 +70,7 @@ export async function creaEtichetta(env, c, o, opz = {}) {
   let pacchi = [];
   if (!pacchi.length) {
     // 01/12: l'account Sendcloud accetta solo l'API v3 (la v2 risponde 403 alla creazione)
-    const v3 = await creaV3(c, o, parcel, peso, colli, opz);
+    const v3 = await creaV3(c, o, parcel, peso, colli, opz, env);
     if (v3.pdfs) return v3;
     pacchi = v3.pacchi;
   }
@@ -105,7 +106,7 @@ async function v3json(c, path, corpo, opz, nome) {
 }
 const errV3 = (x) => { const e = x.j?.errors?.[0]; return (e ? [e.title, e.detail, e.source?.pointer].filter(Boolean).join(' – ') : '') || x.j?.message || x.t.slice(0, 200); };
 
-async function creaV3(c, o, p, peso, colli, opz) {
+async function creaV3(c, o, p, peso, colli, opz, env) {
   const to = { name: p.name, address_line_1: [p.address, p.house_number !== 'snc' ? p.house_number : ''].filter(Boolean).join(' '), house_number: p.house_number !== 'snc' ? p.house_number : undefined,
     address_line_2: p.address_2 || undefined, postal_code: p.postal_code, city: p.city, country_code: p.country,
     ...(p.to_state ? { state_province_code: (p.country === 'IT' ? 'IT-' : '') + p.to_state } : {}), ...(p.telephone ? { phone_number: p.telephone } : {}), ...(p.email ? { email: p.email } : {}), ...(p.company_name ? { company_name: p.company_name } : {}) };
@@ -145,6 +146,45 @@ async function creaV3(c, o, p, peso, colli, opz) {
     pdfs.push(new Uint8Array(await lr.arrayBuffer()));
   }
   const p0 = pacchi[0];
+  // ritiro automatico del corriere: uno al giorno per corriere, prenotato alla prima etichetta
+  let ritiro = '';
+  try { ritiro = await prenotaRitiro(env, c, d.carrier?.code || scelta.carrier?.code, scelta.contract?.id, colli, peso, opz); } catch (e) { ritiro = 'Ritiro non prenotato: ' + String(e.message || e).slice(0, 140); }
   return { pdfs, tracking: pacchi.map((x) => x.tracking_number).filter(Boolean).join(' '), corriere: nomeCor(d.carrier?.code || scelta.carrier?.code), trackUrl: p0.tracking_url || '',
-    rifCorriere: pacchi.map((x) => x.id).join(','), pesoKg: peso, colli };
+    rifCorriere: pacchi.map((x) => x.id).join(','), pesoKg: peso, colli, nota: ritiro };
+}
+
+
+// ---------- Ritiro automatico (Sendcloud API v3 /pickups) ----------
+// Alla prima etichetta di un corriere si prenota il ritiro in negozio: oggi pomeriggio se l'etichetta è fatta entro le 12
+// di un giorno feriale, altrimenti il primo giorno feriale dopo. Un ritiro per corriere e per giorno: il corriere prende tutti i pacchi.
+const RITIRO_CODICE = (cod) => { const k = String(cod || '').toLowerCase(); if (k.startsWith('poste')) return 'poste_it_delivery'; if (k.startsWith('brt') || k.includes('bartolini')) return 'brt'; if (k.startsWith('gls')) return 'gls_it'; if (k.startsWith('ups')) return 'ups'; if (k.startsWith('dhl_express')) return 'dhl_express'; if (k.startsWith('dhl')) return 'dhl'; if (k.startsWith('fedex')) return 'fedex'; return ''; };
+function roma(t = Date.now()) { const d = new Date(new Date(t).toLocaleString('en-US', { timeZone: 'Europe/Rome' })); return d; }
+function offsetRoma(giorno) { const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Rome', hour: '2-digit', hourCycle: 'h23' }).format(new Date(giorno + 'T12:00:00Z'))) - 12; return (h >= 0 ? '+' : '-') + String(Math.abs(h)).padStart(2, '0') + ':00'; }
+const FESTE = ['01-01', '01-06', '04-25', '05-01', '06-02', '08-15', '11-01', '12-08', '12-25', '12-26'];
+function giornoRitiro() {
+  let d = roma(), ora = d.getHours() * 60 + d.getMinutes();
+  const feriale = (x) => x.getDay() !== 0 && x.getDay() !== 6 && !FESTE.includes(String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'));
+  if (feriale(d) && ora < 12 * 60) return { giorno: d.toISOString().slice(0, 10).replace(/.*/, `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`), oggi: true };
+  do { d = new Date(d.getTime() + 864e5); } while (!feriale(d));
+  return { giorno: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, oggi: false };
+}
+export async function prenotaRitiro(env, c, carrier, contratto, colli, peso, opz = {}) {
+  if (c?.ritiroAuto === false) return '';
+  const cod = RITIRO_CODICE(carrier); if (!cod) return 'Ritiro: questo corriere non si prenota in automatico, portalo al punto di consegna';
+  const { giorno, oggi } = giornoRitiro(); const chiave = giorno + ':' + cod;
+  const reg = (await getImp(env, 'ritiri')) || {};
+  for (const k of Object.keys(reg)) if (k.slice(0, 10) < giorno) delete reg[k]; // si tengono solo i ritiri da oggi in poi
+  if (reg[chiave]?.id) { reg[chiave].colli = (reg[chiave].colli || 0) + colli; await setImp(env, 'ritiri', reg); return `Ritiro ${nomeCor(cod)} già prenotato per ${giorno.split('-').reverse().join('/')}: il pacco va con gli altri`; }
+  const off = offsetRoma(giorno);
+  const fasce = oggi ? [[`${giorno}T14:00:00${off}`, `${giorno}T18:00:00${off}`]] : ['brt', 'gls_it', 'ups'].includes(cod) ? [[`${giorno}T09:00:00${off}`, `${giorno}T13:00:00${off}`], [`${giorno}T14:30:00${off}`, `${giorno}T18:00:00${off}`]] : [[`${giorno}T09:00:00${off}`, `${giorno}T18:00:00${off}`]];
+  const corpo = { carrier_code: cod, ...(contratto ? { contract_id: Number(contratto) } : {}), reference: 'SEMI-' + giorno,
+    address: { name: 'SE.M.I. S.R.L.', company_name: 'Semi Store', address_line_1: 'Viale Guglielmo Marconi', house_number: '225', postal_code: '80020', city: 'Casavatore', country_code: 'IT', state_province_code: 'IT-NA', phone_number: '+390815536604', email: 'info@semistore.it' },
+    time_slots: fasce.map(([a, b]) => ({ start_at: a, end_at: b })),
+    items: [{ quantity: Math.max(1, colli), container_type: 'parcel', total_weight: { value: Math.max(0.1, peso).toFixed(2), unit: 'kg' } }],
+    special_instructions: 'Ritiro in negozio, Viale G. Marconi 225 (Semi Store). Orari 8:30-13 e 14:30-18.' };
+  const r = await v3json(c, '/pickups', corpo, opz, 'sendcloud ritiro');
+  if (!r.ok) throw new Error(errV3(r));
+  reg[chiave] = { id: r.j.data?.id, stato: r.j.data?.status, colli, at: Date.now() };
+  await setImp(env, 'ritiri', reg);
+  return `Ritiro ${nomeCor(cod)} prenotato in automatico per ${oggi ? 'oggi pomeriggio' : giorno.split('-').reverse().join('/')}`;
 }
