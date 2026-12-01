@@ -117,9 +117,9 @@ async function creaV3(c, o, p, peso, colli, opz, env) {
   if (!so.ok) throw new Error('Sendcloud (servizi): ' + errV3(so));
   const tutte = so.j.data || [];
   await opz.traccia?.('sendcloud: servizi ' + tutte.map((x) => x.code + ' ' + (x.quotes?.[0]?.price?.total?.value ?? '?') + (x.requirements?.is_service_point_required ? ' SP' : '')).join(' | ').slice(0, 1500));
-  // solo pacchi tracciati consegnati a domicilio, niente lettere, punti di ritiro, firma o verifica età
+  // solo pacchi ritirati da noi e consegnati a domicilio: niente lettere, punti di ritiro, uffici postali o consegna allo sportello (dropoff)
   const opzioni = tutte.filter((x) => String(x.carrier?.code || '') !== 'sendcloud' && !/letter/i.test(x.code) && !x.requirements?.is_service_point_required
-    && !/service_point|shop2shop|locker|post_?to_?post/i.test(x.code) && x.functionalities?.tracked !== false && !x.functionalities?.signature && !x.functionalities?.age_check);
+    && !/service_point|shop2shop|locker|dropoff|puntoposte|postoffice|test_carrier/i.test(x.code));
   if (!opzioni.length) throw new Error('Sendcloud: nessun servizio a domicilio disponibile per questo pacco (' + pesoCollo + ' kg)');
   const voluto = String(c.metodoNome || '').toLowerCase();
   const corr = (x) => String(x.carrier?.code || '').toLowerCase();
