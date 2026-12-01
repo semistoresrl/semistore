@@ -115,15 +115,24 @@ async function creaV3(c, o, p, peso, colli, opz, env) {
   const so = await v3json(c, '/shipping-options', { from_address: { country_code: 'IT', postal_code: '80020' }, to_address: { country_code: to.country_code, postal_code: to.postal_code, city: to.city },
     parcels: Array.from({ length: colli }, () => ({ weight: { value: pesoCollo, unit: 'kg' } })), calculate_quotes: true }, opz, 'sendcloud opzioni');
   if (!so.ok) throw new Error('Sendcloud (servizi): ' + errV3(so));
-  const opzioni = (so.j.data || []).filter((x) => !x.requirements?.is_service_point_required && !x.functionalities?.signature && !x.functionalities?.age_check);
-  if (!opzioni.length) throw new Error('Sendcloud: nessun servizio disponibile per questo pacco (' + pesoCollo + ' kg)');
+  const tutte = so.j.data || [];
+  await opz.traccia?.('sendcloud: servizi ' + tutte.map((x) => x.code + ' ' + (x.quotes?.[0]?.price?.total?.value ?? '?') + (x.requirements?.is_service_point_required ? ' SP' : '')).join(' | ').slice(0, 1500));
+  // solo pacchi tracciati consegnati a domicilio, niente lettere, punti di ritiro, firma o verifica età
+  const opzioni = tutte.filter((x) => String(x.carrier?.code || '') !== 'sendcloud' && !/letter/i.test(x.code) && !x.requirements?.is_service_point_required
+    && !/service_point|shop2shop|locker|post_?to_?post/i.test(x.code) && x.functionalities?.tracked !== false && !x.functionalities?.signature && !x.functionalities?.age_check);
+  if (!opzioni.length) throw new Error('Sendcloud: nessun servizio a domicilio disponibile per questo pacco (' + pesoCollo + ' kg)');
   const voluto = String(c.metodoNome || '').toLowerCase();
-  const stessoCorriere = opzioni.filter((x) => voluto && (voluto.includes(String(x.carrier?.code || '').split('_')[0]) || voluto.includes(String(x.carrier?.name || '').toLowerCase().split(' ')[0])));
+  const corr = (x) => String(x.carrier?.code || '').toLowerCase();
+  const stessoCorriere = opzioni.filter((x) => voluto && (voluto.includes(corr(x).split('_')[0]) || voluto.includes(String(x.carrier?.name || '').toLowerCase().split(' ')[0])));
+  // stesso corriere e, se c'è, stesso prodotto (es. "business standard") del servizio scelto nelle impostazioni
+  const parole = voluto.replace(/\d.*$/, '').split(/\s+/).filter((w) => w.length > 3);
+  const somiglia = (x) => parole.filter((w) => (String(x.name || '') + ' ' + x.code).toLowerCase().includes(w)).length;
   const prezzo = (x) => Number(x.quotes?.[0]?.price?.total?.value ?? 1e9);
-  const scelta = (stessoCorriere.length ? stessoCorriere : opzioni).sort((a, b) => prezzo(a) - prezzo(b))[0];
+  if (voluto && !stessoCorriere.length) throw new Error('Sendcloud: il corriere scelto nelle impostazioni (' + c.metodoNome + ') non ha servizi a domicilio per questo pacco');
+  const scelta = (stessoCorriere.length ? stessoCorriere : opzioni).sort((a, b) => somiglia(b) - somiglia(a) || prezzo(a) - prezzo(b))[0];
   await opz.traccia?.('sendcloud: servizio ' + scelta.code + ' (' + (scelta.name || '') + ') ' + (prezzo(scelta) < 1e9 ? prezzo(scelta) + ' €' : ''));
   const corpo = {
-    label_details: { mime_type: 'application/pdf', dpi: 203 },
+    label_details: { mime_type: 'application/pdf', dpi: 72 },
     from_address: c.mittente ? { sender_address_id: Number(c.mittente) } : { name: 'SE.M.I. S.R.L.', company_name: 'Semi Store', address_line_1: 'Viale G. Marconi 225', house_number: '225', postal_code: '80020', city: 'Casavatore', country_code: 'IT', phone_number: '+390815536604', email: 'info@semistore.it' },
     to_address: to,
     ship_with: { type: 'shipping_option_code', properties: { shipping_option_code: scelta.code, ...(scelta.contract?.id ? { contract_id: scelta.contract.id } : {}) } },
@@ -141,7 +150,7 @@ async function creaV3(c, o, p, peso, colli, opz, env) {
     if (x.label_file) { pdfs.push(Uint8Array.from(atob(x.label_file), (ch) => ch.charCodeAt(0))); continue; }
     const link = (x.documents || []).find((z) => z.type === 'label')?.link;
     if (!link) throw new Error('Sendcloud: etichetta non pronta per la spedizione ' + x.id);
-    const lr = await fetch(link + (link.includes('?') ? '&' : '?') + 'paper_size=a6&dpi=203', { headers: { authorization: auth(c), accept: 'application/pdf' } });
+    const lr = await fetch(link, { headers: { authorization: auth(c), accept: 'application/pdf' } });
     if (!lr.ok) throw new Error('Sendcloud: etichetta non scaricabile (HTTP ' + lr.status + ')');
     pdfs.push(new Uint8Array(await lr.arrayBuffer()));
   }
