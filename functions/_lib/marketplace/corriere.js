@@ -76,7 +76,17 @@ export async function creaEtichetta(env, c, o, opz = {}) {
   }
   await opz.traccia?.('sendcloud: esistenti ' + pacchi.length);
   if (!pacchi.length) {
-    const j = await chiamaJson(`${SC}/parcels`, { method: 'POST', headers: { authorization: auth(c), 'content-type': 'application/json' }, body: JSON.stringify({ parcel }) }, 'Sendcloud');
+    await opz.traccia?.('sendcloud: creo (servizio ' + metodo + ', ' + parcel.weight + ' kg)');
+    const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 25000);
+    let r, t;
+    try {
+      r = await fetch(`${SC}/parcels`, { method: 'POST', headers: { authorization: auth(c), 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ parcel }), signal: ctl.signal });
+      t = await r.text();
+    } catch (e) { await opz.traccia?.('sendcloud: nessuna risposta ' + String(e?.message || e).slice(0, 120)); throw new Error('Sendcloud non risponde: riprova tra poco (' + String(e?.message || e).slice(0, 80) + ')'); }
+    finally { clearTimeout(timer); }
+    await opz.traccia?.('sendcloud: risposta ' + r.status + ' ' + t.slice(0, 300));
+    let j = null; try { j = JSON.parse(t); } catch {}
+    if (!r.ok || !j) throw new Error('Sendcloud: ' + (j?.error?.message || j?.message || t.slice(0, 200) || 'errore') + ' (HTTP ' + r.status + ')');
     pacchi = j.parcels || (j.parcel ? [j.parcel] : []);
   }
   if (!pacchi.length) throw new Error('Sendcloud non ha restituito la spedizione');
