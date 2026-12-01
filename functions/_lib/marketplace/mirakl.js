@@ -64,5 +64,5 @@ export async function evadi(env, ordine, opz = {}) {
       body: JSON.stringify({ carrier_name: cor || 'Corriere', tracking_number: trk, ...(et.trackUrl ? { carrier_url: et.trackUrl } : {}), ...(m.codiciCorriere?.[cor] ? { carrier_code: m.codiciCorriere[cor] } : {}) }) }, m.nome + ' tracciamento');
     await chiamaJson(`${base(m)}/orders/${encodeURIComponent(ordine.rif)}/ship`, { method: 'PUT', headers: h(m) }, m.nome + ' spedito');
   }
-  return { ...et, tracking: opz.tracking || et.tracking, corriere: cor, nota: 'Tracciamento inviato a ' + m.nome + ', ordine segnato come spedito', evaso: { marketplace: true } };
+  return { ...et, tracking: opz.tracking || et.tracking, corriere: cor, nota: ['Tracciamento inviato a ' + m.nome + ', ordine segnato come spedito', et.nota].filter(Boolean).join(' · '), evaso: { marketplace: true } };
 }

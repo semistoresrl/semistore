@@ -65,5 +65,5 @@ export async function evadi(env, ordine, opz = {}) {
   await chiamaJson(`${API}/sell/fulfillment/v1/order/${encodeURIComponent(ordine.rif)}/shipping_fulfillment`, { method: 'POST', headers: await h(c),
     body: JSON.stringify({ lineItems: (j.lineItems || []).map((li) => ({ lineItemId: li.lineItemId, quantity: Number(li.quantity) || 1 })),
       shippedDate: new Date().toISOString(), shippingCarrierCode: CODICI[cor] || cor || 'Other', trackingNumber: String(trk).split(' ')[0] }) }, 'eBay spedizione');
-  return { ...et, tracking: trk, corriere: cor, nota: 'Tracciamento inviato a eBay, ordine segnato come spedito', evaso: { marketplace: true } };
+  return { ...et, tracking: trk, corriere: cor, nota: ['Tracciamento inviato a eBay, ordine segnato come spedito', et.nota].filter(Boolean).join(' · '), evaso: { marketplace: true } };
 }

@@ -97,8 +97,8 @@ export async function evadi(env, ordine, opz = {}) {
       trackingNumber: String(trk).split(' ')[0], shipDate: new Date().toISOString(), orderItems: righe } }); }
   catch (e) {
     // l'etichetta è già comprata: si salva comunque e il tracking ad Amazon si rimanda con «Scrivi tracking»
-    if (et.pdfs?.length || et.pdf) return { ...et, tracking: trk, corriere: cor, daConfermare: true, nota: 'Etichetta creata, ma Amazon non ha accettato il tracciamento (' + String(e.message || e).slice(0, 120) + '): riprova con «Scrivi tracking»' };
+    if (et.pdfs?.length || et.pdf) return { ...et, tracking: trk, corriere: cor, daConfermare: true, nota: ['Etichetta creata, ma Amazon non ha accettato il tracciamento (' + String(e.message || e).slice(0, 120) + '): riprova con «Scrivi tracking»', et.nota].filter(Boolean).join(' · ') };
     throw e;
   }
-  return { ...et, tracking: trk, corriere: cor, nota: 'Spedizione confermata su Amazon con il tracciamento', evaso: { marketplace: true } };
+  return { ...et, tracking: trk, corriere: cor, nota: ['Spedizione confermata su Amazon con il tracciamento', et.nota].filter(Boolean).join(' · '), evaso: { marketplace: true } };
 }
