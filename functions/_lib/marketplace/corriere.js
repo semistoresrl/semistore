@@ -194,7 +194,7 @@ export async function prenotaRitiro(env, c, carrier, contratto, colli, peso, opz
     address: { name: 'SE.M.I. S.R.L.', company_name: 'Semi Store', address_line_1: 'Viale Guglielmo Marconi', house_number: '225', postal_code: '80020', city: 'Casavatore', country_code: 'IT', state_province_code: 'IT-NA', phone_number: '+390815536604', email: 'info@semistore.it' },
     time_slots: fasce.map(([a, b]) => ({ start_at: a, end_at: b })),
     items: [{ quantity: Math.max(1, colli), container_type: 'parcel', total_weight: { value: Math.max(0.1, peso).toFixed(2), unit: 'kg' } }],
-    special_instructions: 'Ritiro in negozio, Viale G. Marconi 225 (Semi Store). Orari 8:30-13 e 14:30-18.' };
+    special_instructions: 'Semi Store, Viale Marconi 225. Orari 8:30-13 / 14:30-18' };
   const r = await v3json(c, '/pickups', corpo, opz, 'sendcloud ritiro');
   if (!r.ok) throw new Error(errV3(r));
   reg[chiave] = { id: r.j.data?.id, stato: r.j.data?.status, colli, at: Date.now() };

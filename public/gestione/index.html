@@ -3784,7 +3784,7 @@ function openOrdine(o){
     <label class="fl">Nome *<input id="oCli" value="${esc(o.cliente)}" placeholder="Nome, telefono o partita IVA"><div id="oCliL" class="pkl" style="margin-top:6px"></div></label>
     <label class="fl">Telefono / WhatsApp<input id="oTel" inputmode="tel" value="${esc(o.tel)}"></label>
     <label class="fl">Email<input id="oMail" value="${esc(o.email)}"></label>
-    <label class="fl">Canale<select id="oCan">${Object.entries(CANALI).map(([k,t])=>`<option value="${k}" ${o.canale===k?"selected":""}>${t}</option>`).join("")}</select></label>
+    <label class="fl">Canale<select id="oCan">${o.canale&&!CANALI[o.canale]?`<option value="${esc(o.canale)}" selected>${esc(o.canaleNome||o.canale)}</option>`:""}${Object.entries(CANALI).map(([k,t])=>`<option value="${k}" ${o.canale===k?"selected":""}>${t}</option>`).join("")}</select></label>
     <label class="fl">Rif. Stripe / TikTok<input id="oRif" class="mono" placeholder="pi_… o n° ordine TikTok" value="${esc(o.rif)}"></label>
    </div></div>
    <div class="fs"><span class="lg">Articoli</span>
