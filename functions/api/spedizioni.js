@@ -57,6 +57,9 @@ export async function onRequestPost({ request, env }) {
       if (o.stato === 'Annullato') return json({ error: 'ordine annullato: non si spedisce' }, 409);
       if (o.consegna === 'ritiro' && ['sito', 'whatsapp', 'telefono', 'banco'].includes(o.canale || 'sito')) return json({ error: 'ordine con ritiro in negozio: niente etichetta' }, 409);
       const opz = { ...(c.impostazioni || {}), ...(b.opz || {}), conti: c };
+      // 01/12: traccia dei passi dell'ultima evasione (per capire dove si ferma se il server non risponde)
+      const passi = []; opz.traccia = async (p) => { passi.push([Date.now(), p]); try { await setImp(env, 'evadi_traccia', { id: o.id, passi }); } catch {} };
+      await opz.traccia('inizio');
       if (b.azione === 'evadi' && opz.formato === undefined) opz.formato = 'A6';
       // già evaso: si ristampa quello che c'è, non si compra un'altra etichetta (a meno di "nuova")
       if (b.azione === 'evadi' && o.evaso?.at && !opz.nuova) {

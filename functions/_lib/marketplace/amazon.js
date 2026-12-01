@@ -79,12 +79,15 @@ const CODICI = { BRT: 'BRT', GLS: 'GLS', SDA: 'SDA', Poste: 'Poste Italiane', DH
 export async function evadi(env, ordine, opz = {}) {
   const c = opz.conti?.amazon;
   if (!stato(c).ok) throw new Error('Amazon non collegato: inserisci le chiavi SP-API in Impostazioni → Marketplace e spedizioni');
+  await opz.traccia?.('amazon: leggo ordine');
   const j = await sp(c, 'GET', `/orders/v0/orders/${encodeURIComponent(ordine.rif)}`);
   const st = j.payload?.OrderStatus;
+  await opz.traccia?.('amazon: stato ' + st);
   if (st === 'Canceled') throw new Error('ordine annullato su Amazon: non spedire');
   if (st === 'Pending') throw new Error('Amazon non ha ancora confermato il pagamento: aspetta');
   if (st === 'Shipped' && !opz.ristampa) throw new Error('già confermato come spedito su Amazon: usa Ristampa');
   const et = opz.etichetta || (await creaEtichetta(env, opz.conti?.corriere, ordine, opz));
+  await opz.traccia?.('etichetta: ' + (et.tracking || (et.indirizzo ? 'indirizzo' : '?')));
   if (et.indirizzo && !opz.tracking) return { ...et, daConfermare: true, nota: 'Scrivi il tracking: lo mando io ad Amazon' };
   const trk = opz.tracking || et.tracking, cor = opz.corriere || et.corriere;
   let righe = ordine.mp?.righe;

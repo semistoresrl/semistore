@@ -52,7 +52,9 @@ export async function creaEtichetta(env, c, o, opz = {}) {
   if (!metodo) throw new Error('Sendcloud: scegli il servizio di spedizione predefinito in Impostazioni → Marketplace e spedizioni');
   for (const [k, t] of [['cliente', 'nome del destinatario'], ['ind', 'indirizzo'], ['cap', 'CAP'], ['citta', 'città']]) if (!String(o[k] || '').trim()) throw new Error('manca ' + t);
   const [via, civ] = viaCivico(o.ind);
+  await opz.traccia?.('sendcloud: peso');
   const peso = Number(opz.pesoKg) || (await pesoOrdine(env, o, Number(c.pesoKg) || 2));
+  await opz.traccia?.('sendcloud: peso ' + peso);
   const colli = Math.max(1, Math.min(10, parseInt(opz.colli) || 1));
   metodo = await metodoPerPeso(c, metodo, peso / colli);
   const totale = (o.righe || []).reduce((a, r) => a + (Number(r.qty) || 0) * (Number(r.prezzo) || 0), 0);
@@ -72,11 +74,13 @@ export async function creaEtichetta(env, c, o, opz = {}) {
       pacchi = (e.parcels || []).filter((p) => p.order_number === parcel.order_number && p.tracking_number && !/cancel/i.test(p.status?.message || '') && (p.label?.label_printer || (p.documents || []).some((x) => x.type === 'label')));
     } catch { pacchi = []; }
   }
+  await opz.traccia?.('sendcloud: esistenti ' + pacchi.length);
   if (!pacchi.length) {
     const j = await chiamaJson(`${SC}/parcels`, { method: 'POST', headers: { authorization: auth(c), 'content-type': 'application/json' }, body: JSON.stringify({ parcel }) }, 'Sendcloud');
     pacchi = j.parcels || (j.parcel ? [j.parcel] : []);
   }
   if (!pacchi.length) throw new Error('Sendcloud non ha restituito la spedizione');
+  await opz.traccia?.('sendcloud: creata ' + pacchi.map((p) => p.id).join(','));
   const pdfs = [];
   for (const p of pacchi) {
     const url = p.label?.label_printer || (p.documents || []).find((x) => x.type === 'label')?.link;
