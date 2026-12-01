@@ -2041,27 +2041,51 @@ async function storicoRicambio(cod,box){ if(!box) return; cod=String(cod||"").to
 
 // DDT stampabile da ogni ordine e da ogni scheda (numero = numero dell'ordine o della scheda, sezionale dell'app)
 function ddtHtml(x){ const oggi=new Date(); const dt=x.data?new Date(x.data):oggi;
-  const righe=(x.righe||[]).filter(r=>Number(r.qty)>0||r.descr);
-  return `<!doctype html><html lang="it"><head><meta charset="utf-8"><title>DDT ${esc(x.num)}</title><style>
-  @page{size:A4;margin:12mm}body{font:12px/1.35 Arial,sans-serif;color:#111;margin:0}h1{font-size:18px;margin:0}.g{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
-  .b{border:1px solid #333;border-radius:4px;padding:8px;min-height:70px}.l{font-size:10px;text-transform:uppercase;color:#555;margin-bottom:3px}table{width:100%;border-collapse:collapse;margin-top:8px}
-  th,td{border:1px solid #333;padding:5px;text-align:left;vertical-align:top}th{background:#eee;font-size:10px;text-transform:uppercase}.n{text-align:right;width:60px}.f{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
-  .f .b{min-height:46px}.no-print{margin:10px 0}@media print{.no-print{display:none}}</style></head><body>
-  <div class="no-print"><button onclick="print()">Stampa</button></div>
-  <div style="display:flex;justify-content:space-between;align-items:flex-start"><div><h1>SE.M.I. S.R.L.</h1><div>Semi Store · Viale G. Marconi 225 · 80020 Casavatore (NA)<br>Sede legale: Centro Direzionale Isola E7, 80143 Napoli (NA)<br>P.IVA e C.F. 07149740636 · Tel. 081 553 6604 · info@semistore.it</div></div>
-  <div style="text-align:right"><h1>DOCUMENTO DI TRASPORTO</h1><div style="font-size:14px">D.D.T. n. <b>${esc(x.num)}</b> del <b>${dt.toLocaleDateString("it-IT")}</b></div><div class="l" style="margin-top:4px">D.P.R. 472/1996</div></div></div>
-  <div class="g"><div class="b"><div class="l">Destinatario</div><b>${esc(x.cliente||"")}</b><br>${esc(x.ind||"")}<br>${esc([x.cap,x.citta,x.prov?"("+x.prov+")":""].filter(Boolean).join(" "))}${x.piva?`<br>P.IVA/C.F. ${esc(x.piva)}`:""}${x.tel?`<br>Tel. ${esc(x.tel)}`:""}</div>
-   <div class="b"><div class="l">Luogo di destinazione</div>${esc(x.dest||[x.ind,x.cap,x.citta,x.prov].filter(Boolean).join(" ")||"come destinatario")}<div class="l" style="margin-top:8px">Causale del trasporto</div><b>${esc(x.causale||"Vendita")}</b>${x.rif?`<div class="l" style="margin-top:8px">Riferimento</div>${esc(x.rif)}`:""}</div></div>
-  ${(()=>{ const P=x.prezzi, imp=righe.reduce((a,r)=>a+impRiga(r),0), iva=Math.round(imp*22)/100;
-   return `<table><thead><tr><th style="width:110px">Codice</th><th>Descrizione</th><th class="n">Q.tà</th><th class="n">U.M.</th>${P?`<th class="n" style="width:80px">Prezzo</th><th class="n">Sc. %</th><th class="n" style="width:80px">Importo</th><th class="n">IVA</th>`:""}</tr></thead><tbody>
-   ${righe.map(r=>`<tr><td>${esc(r.codice||"")}</td><td>${esc(r.descr||"")}</td><td class="n">${r.prezzo===null&&!r.qty?"":esc(String(r.qty||1))}</td><td class="n">${r.prezzo===null?"":"PZ"}</td>${P?`<td class="n">${r.prezzo==null?"":eur(r.prezzo)}</td><td class="n">${r.sc?r.sc:""}</td><td class="n">${r.prezzo==null?"":eur(impRiga(r))}</td><td class="n">${r.prezzo==null?"":"22%"}</td>`:""}</tr>`).join("")}</tbody></table>
-   ${P?`<table style="width:auto;margin-left:auto"><tbody><tr><td>Imponibile</td><td class="n" style="width:110px">${eur(imp)}</td></tr><tr><td>IVA 22%</td><td class="n">${eur(iva)}</td></tr><tr><th>Totale documento</th><th class="n">${eur(Math.round((imp+iva)*100)/100)}</th></tr></tbody></table><p style="font-size:10px;color:#555">Merce viaggiante con DDT: la fattura riepilogativa (fatturazione differita) sarà emessa entro il giorno 15 del mese successivo.</p>`:""}`; })()}
-  ${x.note?`<p><b>Note:</b> ${esc(x.note)}</p>`:""}
-  <div class="f"><div class="b"><div class="l">Trasporto a cura</div>${esc(x.cura||"Mittente")}</div><div class="b"><div class="l">Vettore</div>${esc(x.vettore||"")}${x.tracking?`<br>Tracking ${esc(x.tracking)}`:""}</div><div class="b"><div class="l">Porto</div>${esc(x.porto||"Franco")}</div>
-   <div class="b"><div class="l">Aspetto dei beni</div>${esc(x.aspetto||"Scatola")}</div><div class="b"><div class="l">Colli</div>${esc(String(x.colli||1))}</div><div class="b"><div class="l">Peso (kg)</div>${esc(x.peso?String(x.peso):"")}</div>
-   <div class="b"><div class="l">Data e ora inizio trasporto</div></div><div class="b"><div class="l">Firma conducente / vettore</div></div><div class="b"><div class="l">Firma destinatario</div></div></div>
+  const righe=(x.righe||[]).filter(r=>Number(r.qty)>0||r.descr), P=x.prezzi;
+  const imp=righe.reduce((a,r)=>a+impRiga(r),0), iva=Math.round(imp*22)/100, tot=Math.round((imp+iva)*100)/100;
+  const indDest=[x.ind,[x.cap,x.citta,x.prov?"("+x.prov+")":""].filter(Boolean).join(" ")].filter(Boolean);
+  return `<!doctype html><html lang="it"><head><meta charset="utf-8"><title>DDT ${esc(x.num)} – ${esc(x.cliente||"")}</title><style>
+  @page{size:A4;margin:10mm 11mm 12mm}*{box-sizing:border-box}body{font:10.5px/1.4 "Helvetica Neue",Arial,sans-serif;color:#1a1a1a;margin:0}
+  .top{display:flex;justify-content:space-between;align-items:stretch;gap:14px;padding-bottom:10px;border-bottom:3px solid #F5B800}
+  .az{display:flex;gap:12px;align-items:center}.az img{height:58px}.az .t{font-size:9.5px;color:#444;line-height:1.45}.az .t b{font-size:13px;color:#111;letter-spacing:.2px}
+  .doc{background:#111;color:#fff;border-radius:8px;padding:10px 14px;min-width:220px;text-align:right}.doc .k{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:#F5B800;font-weight:700}
+  .doc .n{font-size:22px;font-weight:800;letter-spacing:.5px;margin:2px 0}.doc .d{font-size:11px}
+  .brand{margin:6px 0 12px;font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:#555}.brand b{color:#111}
+  .g{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}.bx{border:1px solid #d9d9d9;border-radius:7px;padding:8px 10px}
+  .l{font-size:8.5px;letter-spacing:1.2px;text-transform:uppercase;color:#888;font-weight:700;margin-bottom:3px}.bx .nome{font-size:13px;font-weight:800}
+  .info{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:10px}.info .bx{padding:6px 10px}.info .v{font-size:11px;font-weight:700}
+  table.r{width:100%;border-collapse:collapse}table.r th{background:#111;color:#fff;font-size:8.5px;letter-spacing:1px;text-transform:uppercase;padding:6px;text-align:left}
+  table.r th:first-child{border-radius:6px 0 0 0}table.r th:last-child{border-radius:0 6px 0 0}table.r td{padding:6px;border-bottom:1px solid #eee;vertical-align:top}
+  table.r tr.h td{background:#fff8e1;font-weight:700}.n{text-align:right;white-space:nowrap}.mono{font-family:Menlo,Consolas,monospace;font-size:9.5px}
+  .tot{display:flex;justify-content:flex-end;margin-top:10px}.tot table{border-collapse:collapse;min-width:240px}.tot td{padding:4px 8px}.tot tr.g td{background:#F5B800;font-weight:800;font-size:13px}
+  .tot tr.g td:first-child{border-radius:6px 0 0 6px}.tot tr.g td:last-child{border-radius:0 6px 6px 0}
+  .tras{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}.tras .bx{min-height:40px;padding:6px 8px}
+  .firme{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.firme .bx{height:58px}
+  .pie{margin-top:12px;padding-top:8px;border-top:1px solid #e5e5e5;font-size:8.5px;color:#777;display:flex;justify-content:space-between;gap:10px}
+  .no-print{position:fixed;top:10px;right:10px}.no-print button{background:#F5B800;border:0;border-radius:8px;padding:10px 18px;font-weight:800;cursor:pointer;font-size:14px}
+  @media print{.no-print{display:none}}</style></head><body>
+  <div class="no-print"><button onclick="print()">🖨 Stampa / Salva PDF</button></div>
+  <div class="top"><div class="az"><img src="https://semistore.it/logo.svg" alt="Semi Store"><div class="t"><b>SE.M.I. S.R.L.</b><br>Sede operativa: Viale G. Marconi 225 · 80020 Casavatore (NA)<br>Sede legale: Centro Direzionale Isola E7 · 80143 Napoli (NA)<br>P.IVA e C.F. 07149740636 · REA NA-583904<br>Tel. 081 553 6604 · info@semistore.it · semistore.it</div></div>
+   <div class="doc"><div class="k">Documento di trasporto</div><div class="n">N. ${esc(x.num)}</div><div class="d">del <b>${dt.toLocaleDateString("it-IT")}</b></div><div style="font-size:8.5px;opacity:.7;margin-top:3px">D.P.R. 472/1996 · pag. 1</div></div></div>
+  <div class="brand">Concessionario e centro assistenza autorizzato <b>DEWALT</b> · <b>STANLEY</b> · <b>BLACK+DECKER</b></div>
+  <div class="g"><div class="bx"><div class="l">Destinatario</div><div class="nome">${esc(x.cliente||"")}</div>${indDest.map(esc).join("<br>")}${x.piva?`<br>P.IVA / C.F. <span class="mono">${esc(x.piva)}</span>`:""}${x.tel?`<br>Tel. ${esc(x.tel)}`:""}</div>
+   <div class="bx"><div class="l">Luogo di destinazione</div>${esc(x.dest||"Come destinatario")}<div class="l" style="margin-top:8px">Riferimento</div>${esc(x.rif||"—")}</div></div>
+  <div class="info"><div class="bx"><div class="l">Causale del trasporto</div><div class="v">${esc(x.causale||"Vendita")}</div></div><div class="bx"><div class="l">Pagamento</div><div class="v">${esc(x.pagamento||"Come da accordi")}</div></div><div class="bx"><div class="l">Porto</div><div class="v">${esc(x.porto||"Franco")}</div></div><div class="bx"><div class="l">Trasporto a cura</div><div class="v">${esc(x.cura||"Mittente")}</div></div></div>
+  <table class="r"><thead><tr><th style="width:105px">Codice</th><th>Descrizione</th><th class="n" style="width:42px">Q.tà</th><th style="width:30px">U.M.</th>${P?`<th class="n" style="width:74px">Prezzo</th><th class="n" style="width:42px">Sc.%</th><th class="n" style="width:80px">Importo</th><th class="n" style="width:36px">IVA</th>`:""}</tr></thead><tbody>
+   ${righe.map(r=>`<tr class="${r.prezzo===null?"h":""}"><td class="mono">${esc(r.codice||"")}</td><td>${esc(r.descr||"")}</td><td class="n">${r.prezzo===null?"":esc(String(r.qty||1))}</td><td>${r.prezzo===null?"":"PZ"}</td>${P?`<td class="n">${r.prezzo==null?"":eur(r.prezzo)}</td><td class="n">${r.sc?r.sc:""}</td><td class="n">${r.prezzo==null?"":eur(impRiga(r))}</td><td class="n">${r.prezzo==null?"":"22"}</td>`:""}</tr>`).join("")}</tbody></table>
+  ${P?`<div class="tot"><table><tbody><tr><td>Imponibile</td><td class="n">${eur(imp)}</td></tr><tr><td>IVA 22%</td><td class="n">${eur(iva)}</td></tr><tr class="g"><td>Totale documento</td><td class="n">${eur(tot)}</td></tr></tbody></table></div>`:""}
+  ${x.note?`<p style="margin:10px 0 0"><b>Note:</b> ${esc(x.note)}</p>`:""}
+  <div class="tras"><div class="bx"><div class="l">Vettore</div>${esc(x.vettore||"")}${x.tracking?`<div class="mono">${esc(x.tracking)}</div>`:""}</div><div class="bx"><div class="l">Aspetto dei beni</div>${esc(x.aspetto||"Scatola")}</div><div class="bx"><div class="l">N. colli</div><b>${esc(String(x.colli||1))}</b></div><div class="bx"><div class="l">Peso (kg)</div><b>${esc(x.peso?String(x.peso):"")}</b></div></div>
+  <div class="firme"><div class="bx"><div class="l">Data e ora inizio trasporto</div></div><div class="bx"><div class="l">Firma vettore / conducente</div></div><div class="bx"><div class="l">Firma destinatario</div></div></div>
+  <div class="pie"><span>${P?"Merce con DDT: fattura riepilogativa (fatturazione differita) entro il 15 del mese successivo. ":""}Controllare la merce al ricevimento: eventuali danni o mancanze vanno annotati sul documento del vettore.</span><span>SE.M.I. S.R.L. · semistore.it</span></div>
   </body></html>`; }
-async function segnaDdt(col,id,doc){ if(!id||!S.canWrite||doc?.ddt?.num) return; try{ await S.db.doc(col+"/"+id).update({ddt:{num:doc.num,data:new Date().toISOString().slice(0,10),at:Date.now(),by:S.me||null}}); doc.ddt={num:doc.num}; }catch(e){} }
+// numero DDT: continua la numerazione di Danea (ultimo DDT 262164), assegnato dal server alla prima stampa e poi sempre uguale
+async function numeroDdt(col,id,doc){ if(doc?.ddt?.num&&/^\d+$/.test(String(doc.ddt.num))) return doc.ddt.num; if(!id) throw new Error("salva prima la scheda o l'ordine");
+  const r=await SEMI.post("ddtnum",{col,id}); doc.ddt={num:r.num,data:r.data}; return r.num; }
+async function stampaDdtNum(col,id,doc,crea){ const w=window.open("","_blank"); if(!w){ toast("Il browser ha bloccato la finestra: consenti i popup per semistore.it"); return; }
+  w.document.write('<p style="font:16px Arial;padding:20px">Preparo il DDT…</p>');
+  try{ const num=await numeroDdt(col,id,doc); const x=crea(); x.num=num; x.data=doc.ddt?.data?new Date(doc.ddt.data+"T12:00:00"):new Date(); w.document.open(); w.document.write(ddtHtml(x)); w.document.close(); }
+  catch(e){ w.close(); toast("DDT non creato: "+(e.message||e)); } }
 function stampaDdt(x){ const w=window.open("","_blank"); if(!w){ toast("Il browser ha bloccato la finestra: consenti i popup per semistore.it"); return; } w.document.open(); w.document.write(ddtHtml(x)); w.document.close(); }
 // righe con prezzo unitario IVA esclusa, sconto % e importo: le stesse per il DDT e per la fattura riepilogativa
 function righeDocOrdine(o){ const t=ordTot(o); const R=(o.righe||[]).filter(r=>r.codice||r.descr).map(r=>({codice:r.codice||"",descr:r.descr||r.codice||"",qty:Number(r.qty)||1,prezzo:netto(Number(r.prezzo)||0),sc:0}));
@@ -2075,13 +2099,13 @@ function righeDocScheda(t){ const tt=totali(t), sc=Math.min(100,Math.max(0,Numbe
 const impRiga=r=>r.prezzo==null?0:Math.round((Number(r.qty)||0)*r.prezzo*(1-(Number(r.sc)||0)/100)*100)/100;
 function ddtDaOrdine(o){ return {num:o.num,data:o.evaso?.at||o.at,cliente:o.azienda||o.cliente,ind:o.ind,cap:o.cap,citta:o.citta,prov:o.prov,piva:o.piva,tel:o.tel,causale:"Vendita",
   rif:[CANALI[o.canale]||o.canale,o.rif].filter(Boolean).join(" "),righe:righeDocOrdine(o),prezzi:true,cura:o.consegna==="ritiro"?"Destinatario":o.consegna==="spedizione"?"Vettore":"Mittente",
-  vettore:o.consegna==="ritiro"?"":(o.corriere||""),tracking:o.tracking,colli:o.evaso?.colli||1,peso:o.evaso?.pesoKg||"",porto:"Franco",note:o.note&&!/importato in automatico/.test(o.note)?o.note:""}; }
+  pagamento:(o.cliId&&S.clienti.get(o.cliId)?.pagamento)||o.metodo||"",vettore:o.consegna==="ritiro"?"":(o.corriere||""),tracking:o.tracking,colli:o.evaso?.colli||1,peso:o.evaso?.pesoKg||"",porto:"Franco",note:o.note&&!/importato in automatico/.test(o.note)?o.note:""}; }
 function ddtDaScheda(t){ const ric=(t.ricambi||[]).filter(r=>Number(r.qty)>0);
   return {num:t.num,data:t.consegnatoAt||t.prontoAt||Date.now(),cliente:t.cliente,ind:t.ind,cap:t.cap,citta:t.citta,prov:t.prov,piva:t.piva,tel:t.tel,
   causale:/RESO|NON RIP/i.test(String(t.esito||""))||t.stato==="Reso"?"Reso non riparato":t.tipo==="garanzia"?"Reso dopo riparazione in garanzia":"Reso dopo riparazione",
   rif:[`Scheda ${t.num}`,t.ddtNum?`vs. DDT ${t.ddtNum}${t.ddtData?" del "+t.ddtData.split("-").reverse().join("/"):""}`:""].filter(Boolean).join(" · "),
   righe:righeDocScheda(t),prezzi:true,
-  cura:t.spedizione||t.tracking?"Vettore":"Destinatario",vettore:t.corriere||"",tracking:t.tracking||"",colli:1,porto:"Franco",note:t.cliFin?"Cliente finale: "+t.cliFin:""}; }
+  pagamento:(t.cliId&&S.clienti.get(t.cliId)?.pagamento)||"",cura:t.spedizione||t.tracking?"Vettore":"Destinatario",vettore:t.corriere||"",tracking:t.tracking||"",colli:1,porto:"Franco",note:t.cliFin?"Cliente finale: "+t.cliFin:""}; }
 
 function vRicambi(){
   const q=S.rq.trim(), Q=q.toUpperCase(), res=cercaRicambi(q);
@@ -2264,7 +2288,7 @@ function bindView(){
   m.querySelectorAll("[data-open]").forEach(el=>el.onclick=()=>openTicket(S.tickets.find(t=>t.id===el.dataset.open)));
   m.querySelectorAll("[data-bol]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); const t=S.tickets.find(x=>x.id===b.dataset.bol); if(t) stampaBollino(t); });
   m.querySelectorAll("[data-sch]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); const t=S.tickets.find(x=>x.id===b.dataset.sch); if(t) stampaScheda(t); });
-  m.querySelectorAll("[data-ddt]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); const t=S.tickets.find(x=>x.id===b.dataset.ddt); if(t){ stampaDdt(ddtDaScheda(t)); segnaDdt("tickets",t.id,t); } });
+  m.querySelectorAll("[data-ddt]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); const t=S.tickets.find(x=>x.id===b.dataset.ddt); if(t) stampaDdtNum("tickets",t.id,t,()=>ddtDaScheda(t)); });
   m.querySelectorAll("[data-lay]").forEach(b=>b.onclick=()=>{S.layout=b.dataset.lay;render()});
   m.querySelectorAll("[data-bst]").forEach(b=>b.onclick=()=>{S.bSt=b.dataset.bst;S.bStMan=1;render()});
   m.querySelectorAll("[data-rg]").forEach(b=>b.onclick=async e=>{ e.stopPropagation(); const t=S.tickets.find(x=>x.id===b.dataset.rg); if(!t) return; const now=Date.now();
@@ -3591,7 +3615,7 @@ function openTicket(t, fromReq, draft){
   drawRows(); drawEsp(); drawUsual();
   const bol=$("#tBol"); if(bol) bol.onclick=()=>{ snapshotForm(); stampaBollino({...t,stato}); };
   const sch=$("#tSch"); if(sch) sch.onclick=()=>{ snapshotForm(); stampaScheda({...t,stato}); };
-  const tdd=$("#tDdt"); if(tdd) tdd.onclick=()=>{ snapshotForm(); stampaDdt(ddtDaScheda({...t,stato,ricambi:rows})); if(!isNew) segnaDdt("tickets",t.id,t); };
+  const tdd=$("#tDdt"); if(tdd) tdd.onclick=()=>{ snapshotForm(); if(isNew){ toast("Salva prima la scheda"); return; } stampaDdtNum("tickets",t.id,t,()=>ddtDaScheda({...t,stato,ricambi:rows})); };
   const twa=$("#tWa"); if(twa) twa.onclick=()=>{ snapshotForm(); waScheda({...t,stato}); };
 
   const del=$("#tDel"); if(del){ let armed=false; del.onclick=async()=>{ if(!armed){armed=true;del.textContent="Confermi? I ricambi tornano a magazzino";return}
@@ -3967,7 +3991,7 @@ function openOrdine(o){
      +(id&&SUL_SITO&&spSpedibile(g)&&g.stato!=="Annullato"?(g.evaso?.at?`<button class="btn" id="oEtR">${ic("truck")}Ristampa etichetta</button>${g.evaso.daConfermare?`<button class="btn pri edit-only" id="oEtT">${ic("barcode")}Scrivi tracking</button>`:""}`:g.stato==="Confermato"?`<button class="btn pri edit-only" id="oEtE">${ic("truck")}Evadi e stampa etichetta</button>`:""):"")
      +(id?`<button class="btn" id="oDdt">${ic("truck")}DDT</button>`:"")
      +(id&&g.stato!=="Annullato"?`<button class="btn edit-only" id="oFatt">🧾 ${g.fattura?.numero?"Fattura n. "+esc(g.fattura.numero):"Fattura"}</button>`:"")+(g.preventivoId?`<button class="btn" id="oPrev">${ic("clipboard")}${esc(g.preventivoNum||"Preventivo")}</button>`:"")+(g.tel?`<a class="btn" href="tel:${esc(g.tel)}">${ic("phone")}${esc(g.tel)}</a>`:"");
-    const db=$("#oDdt"); if(db) db.onclick=()=>{ stampaDdt(ddtDaOrdine({...gather(),id})); segnaDdt("ordiniWeb",id,o); };
+    const db=$("#oDdt"); if(db) db.onclick=()=>stampaDdtNum("ordiniWeb",id,o,()=>ddtDaOrdine({...gather(),id}));
     const fb=$("#oFatt"); if(fb) fb.onclick=async()=>{ const s=await salva(); if(s) openFatturaOrdine(s); };
     const eE=$("#oEtE"); if(eE) eE.onclick=async()=>{ const s=await salva(); if(s){ closeModal(); openEvadi([S.ordiniWeb.find(x=>x.id===id)||{...s,id}]); } };
     const eR=$("#oEtR"); if(eR) eR.onclick=()=>ristampaEtichetta({...g,id});

@@ -174,6 +174,28 @@ In un esploso metti in "posizioni" solo i numeri segnati dal cliente, non tutti 
 
   // 01/12: rimborso automatico su Stripe quando un ordine del sito viene annullato (o dal pulsante "Rimborsa su Stripe").
   // Rimborsa quello che resta del pagamento (di solito tutto: articoli + spedizione). Una volta sola per ordine (idempotency-key).
+  // 01/12: numero del DDT, che continua la numerazione di Danea (anno a 2 cifre + progressivo, es. 262165).
+  // Si assegna una volta sola per ordine/scheda; tiene conto anche dei DDT arrivati da Danea con l'ultimo import.
+  if (p === 'ddtnum' && m === 'POST') {
+    const col = String(body.col || ''), id = String(body.id || '');
+    if (!['tickets', 'ordiniWeb'].includes(col) || !id) return json({ error: 'documento non valido' }, 400);
+    const row = await d.prepare('SELECT d FROM docs WHERE c=? AND id=?').bind(col, id).first();
+    const o = row?.d ? JSON.parse(row.d) : null; if (!o) return json({ error: 'scheda o ordine non trovato: salvalo prima' }, 404);
+    if (o.ddt?.num && /^\d+$/.test(String(o.ddt.num))) return json({ num: String(o.ddt.num), data: o.ddt.data });
+    await d.batch([d.prepare('CREATE TABLE IF NOT EXISTS contatori(k TEXT PRIMARY KEY, v INTEGER)'), d.prepare("INSERT OR IGNORE INTO contatori(k,v) VALUES('ddt',262164)")]);
+    let danea = 0; try { danea = Number((await d.prepare("SELECT MAX(CAST(num AS INTEGER)) m FROM storico_art WHERE tipo='D' AND length(num)=6 AND num GLOB '[0-9][0-9][0-9][0-9][0-9][0-9]'").first())?.m) || 0; } catch {}
+    const yy = new Date().getFullYear() % 100;
+    let v = Number((await d.prepare("UPDATE contatori SET v = MAX(v, ?) + 1 WHERE k='ddt' RETURNING v").bind(danea).first())?.v);
+    if (Math.floor(v / 10000) < yy) { v = yy * 10000 + 1; await d.prepare("UPDATE contatori SET v=? WHERE k='ddt'").bind(v).run(); }
+    const oggi = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Rome' })); const data = `${oggi.getFullYear()}-${String(oggi.getMonth() + 1).padStart(2, '0')}-${String(oggi.getDate()).padStart(2, '0')}`;
+    o.ddt = { num: String(v), data, at: Date.now(), by: io.nome };
+    const u = Date.now();
+    await d.batch([
+      d.prepare('UPDATE docs SET d=?, u=?, chi=? WHERE c=? AND id=?').bind(JSON.stringify(o), u, io.nome, col, id),
+      d.prepare('INSERT INTO registro(at,chi,nome,c,docid,op,d) VALUES(?,?,?,?,?,?,?)').bind(u, io.email, io.nome, col, id, 'ddt', JSON.stringify({ ddt: o.ddt.num })),
+    ]);
+    return json({ num: String(v), data });
+  }
   // controllo di sicurezza ogni due settimane: accessi falliti, accessi da fuori Italia, modifiche a utenti e chiavi
   if (p === 'sicurezza' && m === 'GET') {
     if (!admin) return json({ error: "solo per l'amministratore" }, 403);
