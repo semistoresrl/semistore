@@ -54975,55 +54975,6 @@
 "consiglio": "Per lavori continui scegli batterie da almeno 4,0–5,0 Ah; per lavori in quota o sopra la testa le compatte da 1,7–2,0 Ah alleggeriscono molto l'utensile."
 },
 {
-"id": 4826,
-"slug": "stanley-trapano-avvitatore-a-percussione-sfm-fmc625b",
-"marca": "STANLEY",
-"nome": "Trapano avvitatore a percussione SFM",
-"modello": "FMC625B",
-"codice": "FMC625B-XJ",
-"categoria": "Trapani e avvitatori",
-"prezzo": 7900,
-"volt": "18V",
-"immagineOrigine": "",
-"nota": "",
-"immagineDewalt": "https://assets.stanley.it/EMEA/PRODUCT/IMAGES/HIRES/WHITEBG/FMC625B_1_1280.webp",
-"soloLink": true,
-"sottotitolo": "Forare legno, metallo e muratura e avvitare",
-"descrizione": "Trapano avvitatore con funzione percussione: in un solo utensile hai l'avvitatore per viti e bulloni, il trapano per legno e metallo e la percussione per forare mattoni, blocchi e muratura leggera.\n\nAvvita, fora legno e metallo e, con la percussione inserita, fora mattone e muratura. Piattaforma 18V: compatibile con tutte le batterie della stessa gamma.",
-"caratteristiche": [
-"Marca: STANLEY",
-"Codice articolo: FMC625B",
-"Tipologia: Forare legno, metallo e muratura e avvitare",
-"Alimentazione: batteria 18V"
-],
-"dotazione": "",
-"disponibilita": "conferma",
-"auto": true,
-"fontePrezzo": "online",
-"tipo": "trapano-perc",
-"punti": [
-"Funzione percussione per fori in mattone pieno, forato e blocchi",
-"Frizione multi-posizione per avvitare con precisione",
-"Due velocità meccaniche per adattarsi a foratura e avvitatura",
-"Mandrino metallico autoserrante a presa sicura"
-],
-"impieghi": [
-"Installazione di tasselli in muratura",
-"Montaggio di staffe, mensole e pensili",
-"Impiantistica e manutenzione",
-"Carpenteria e falegnameria"
-],
-"consiglio": "Per fori frequenti nel calcestruzzo armato abbina un tassellatore SDS-Plus: la percussione del trapano è pensata per mattoni e muratura, non per il cemento duro.",
-"video": {
-"id": "bJGPBozUoQw",
-"t": "Avvitatore Stanley FMC625D2 18V 2Ah",
-"ch": "Raff/Faidate",
-"it": "Avvitatore Stanley FMC625D2 18V 2Ah",
-"l": "it",
-"d": "2015-05-03"
-}
-},
-{
 "id": 4827,
 "slug": "stanley-batteria-litio-sfm-18v-4-0-ah-fmc688l",
 "marca": "STANLEY",
