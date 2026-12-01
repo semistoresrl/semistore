@@ -161,7 +161,7 @@ async function creaV3(c, o, p, peso, colli, opz, env) {
   const p0 = pacchi[0];
   // ritiro automatico del corriere: uno al giorno per corriere, prenotato alla prima etichetta
   let ritiro = '';
-  try { ritiro = await prenotaRitiro(env, c, d.carrier?.code || scelta.carrier?.code, scelta.contract?.id, colli, peso, opz); } catch (e) { ritiro = 'Ritiro non prenotato: ' + String(e.message || e).slice(0, 140); }
+  try { ritiro = await prenotaRitiro(env, c, d.carrier?.code || scelta.carrier?.code, scelta.contract?.id, colli, peso, { ...opz, tracking: pacchi.map((x) => x.tracking_number).filter(Boolean)[0] }); } catch (e) { ritiro = 'Ritiro non prenotato: ' + String(e.message || e).slice(0, 140); }
   return { pdfs, tracking: pacchi.map((x) => x.tracking_number).filter(Boolean).join(' '), corriere: nomeCor(d.carrier?.code || scelta.carrier?.code), trackUrl: p0.tracking_url || '',
     rifCorriere: pacchi.map((x) => x.id).join(','), pesoKg: peso, colli, nota: ritiro };
 }
@@ -187,10 +187,10 @@ export async function prenotaRitiro(env, c, carrier, contratto, colli, peso, opz
   const { giorno, oggi } = giornoRitiro(); const chiave = giorno + ':' + cod;
   const reg = (await getImp(env, 'ritiri')) || {};
   for (const k of Object.keys(reg)) if (k.slice(0, 10) < giorno) delete reg[k]; // si tengono solo i ritiri da oggi in poi
-  if (reg[chiave]?.id) { reg[chiave].colli = (reg[chiave].colli || 0) + colli; await setImp(env, 'ritiri', reg); return `Ritiro ${nomeCor(cod)} già prenotato per ${giorno.split('-').reverse().join('/')}: il pacco va con gli altri`; }
+  if (reg[chiave]?.id && reg[chiave].stato !== 'FAILED') { reg[chiave].colli = (reg[chiave].colli || 0) + colli; await setImp(env, 'ritiri', reg); return `Ritiro ${nomeCor(cod)} già prenotato per ${giorno.split('-').reverse().join('/')}: il pacco va con gli altri`; }
   const off = offsetRoma(giorno);
   const fasce = oggi ? [[`${giorno}T14:00:00${off}`, `${giorno}T18:00:00${off}`]] : ['brt', 'gls_it', 'ups'].includes(cod) ? [[`${giorno}T09:00:00${off}`, `${giorno}T13:00:00${off}`], [`${giorno}T14:30:00${off}`, `${giorno}T18:00:00${off}`]] : [[`${giorno}T09:00:00${off}`, `${giorno}T18:00:00${off}`]];
-  const corpo = { carrier_code: cod, ...(contratto ? { contract_id: Number(contratto) } : {}), reference: 'SEMI-' + giorno,
+  const corpo = { carrier_code: cod, ...(contratto ? { contract_id: Number(contratto) } : {}), reference: opz.tracking || 'SEMI-' + giorno, // Poste vuole il tracking come riferimento per il ritiro di un pacco
     address: { name: 'SE.M.I. S.R.L.', company_name: 'Semi Store', address_line_1: 'Viale Guglielmo Marconi', house_number: '225', postal_code: '80020', city: 'Casavatore', country_code: 'IT', state_province_code: 'IT-NA', phone_number: '+390815536604', email: 'info@semistore.it' },
     time_slots: fasce.map(([a, b]) => ({ start_at: a, end_at: b })),
     items: [{ quantity: Math.max(1, colli), container_type: 'parcel', total_weight: { value: Math.max(0.1, peso).toFixed(2), unit: 'kg' } }],
