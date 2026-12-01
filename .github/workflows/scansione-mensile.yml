@@ -1,0 +1,35 @@
+# Scansione delle vulnerabilità ogni mese (entro 30 giorni) su sito, app e librerie.
+# Il rapporto resta negli artefatti dell'esecuzione per 400 giorni; se ci sono problemi gravi l'esecuzione fallisce e arriva l'email di GitHub.
+name: Scansione vulnerabilità mensile
+on:
+  schedule: [{ cron: '23 4 1 * *' }]
+  workflow_dispatch: {}
+permissions: { contents: read, issues: write }
+jobs:
+  librerie:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm ci --ignore-scripts
+      - run: npm audit --audit-level=high --omit=dev | tee npm-audit.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: npm-audit, path: npm-audit.txt, retention-days: 400 }
+  sito:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Scansione OWASP ZAP (sito e app, senza attacchi distruttivi)
+        uses: zaproxy/action-baseline@v0.14.0
+        with:
+          target: https://semistore.it
+          allow_issue_writing: true
+          issue_title: Scansione vulnerabilità mensile – risultati
+          artifact_name: zap-semistore
+      - name: Scansione OWASP ZAP app di gestione
+        uses: zaproxy/action-baseline@v0.14.0
+        with:
+          target: https://semistore.it/gestione/
+          allow_issue_writing: false
+          artifact_name: zap-gestione
