@@ -1,13 +1,17 @@
-# Controllo automatico delle librerie con vulnerabilità note (piano di sicurezza dei dati, sezione Vulnerabilità)
+# Controllo automatico delle librerie con vulnerabilità note (piano di sicurezza dei dati, sezione Vulnerabilità).
+# open-pull-requests-limit 0: niente aggiornamenti di versione (ogni ramo blocca la coda di pubblicazione di Cloudflare),
+# restano solo gli avvisi e le correzioni di sicurezza.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule: { interval: weekly }
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 0
   - package-ecosystem: npm
     directory: /workers/posta
     schedule: { interval: weekly }
+    open-pull-requests-limit: 0
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
+    open-pull-requests-limit: 0
