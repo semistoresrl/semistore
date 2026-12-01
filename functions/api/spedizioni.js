@@ -13,7 +13,7 @@ import { json } from '../_lib/db.js';
 import { autorizzato, gdb } from '../_lib/gestione.js';
 import { canali, adattatore, slug, RISERVATI } from '../_lib/marketplace/index.js';
 import { conti, salvaConti, maschera, unisciConto, leggiOrdine, segnaEvaso, segnaSpediti, ordineMpInApp, salvaFile, leggiFile, b64 } from '../_lib/marketplace/comune.js';
-import { metodi, mittenti, nomeCorriere, prenotaRitiro } from '../_lib/marketplace/corriere.js';
+import { metodi, mittenti, nomeCorriere, prenotaRitiro, statoRitiro } from '../_lib/marketplace/corriere.js';
 import { getImp, setImp } from '../_lib/db.js';
 import { ordiniSitoMancanti } from '../_lib/marketplace/sito.js';
 
@@ -91,6 +91,12 @@ export async function onRequestPost({ request, env }) {
       } finally { await sblocca(env, o.id); }
     }
     // prenota a mano il ritiro del corriere (se quello automatico non è andato): {azione:'ritiro', corriere:'poste_it_delivery', colli, kg}
+    if (b.azione === 'statoRitiri') {
+      const reg = (await getImp(env, 'ritiri')) || {}; const out = {};
+      for (const [k, v] of Object.entries(reg)) { if (!v?.id) continue; try { out[k] = await statoRitiro(c.corriere, v.id); reg[k].stato = out[k].stato; } catch (e) { out[k] = { errore: e.message }; } }
+      await setImp(env, 'ritiri', reg);
+      return json({ ok: true, ritiri: out });
+    }
     if (b.azione === 'ritiro') {
       if (u.ruolo !== 'admin') return json({ error: "solo per l'amministratore" }, 403);
       const passi = []; const traccia = async (p) => { passi.push([Date.now(), p]); try { await setImp(env, 'evadi_traccia', { id: 'ritiro', passi }); } catch {} };

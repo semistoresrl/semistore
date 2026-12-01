@@ -201,3 +201,11 @@ export async function prenotaRitiro(env, c, carrier, contratto, colli, peso, opz
   await setImp(env, 'ritiri', reg);
   return `Ritiro ${nomeCor(cod)} prenotato in automatico per ${oggi ? 'oggi pomeriggio' : giorno.split('-').reverse().join('/')}`;
 }
+
+// stato di un ritiro prenotato (ANNOUNCING → CREATED/ACCEPTED, oppure FAILED con il motivo)
+export async function statoRitiro(c, id) {
+  const r = await v3json(c, '/pickups/' + encodeURIComponent(id), null, {}, 'sendcloud ritiro stato');
+  if (!r.ok) throw new Error(errV3(r));
+  const d = r.j.data || {};
+  return { id: d.id, stato: d.status, motivo: d.status_details || d.error || d.errors || null, fasce: d.time_slots, corriere: d.carrier_code, numero: d.tracking_number || d.carrier_reference || '' };
+}
