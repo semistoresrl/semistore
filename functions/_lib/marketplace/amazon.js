@@ -35,6 +35,14 @@ async function rdt(c, path) {
   } catch { return null; }
 }
 
+// la provincia arriva a volte come sigla (NA), a volte per esteso (Cuneo): sempre la sigla
+const PROV = (() => { const m = {}; for (const x of "AG:agrigento,AL:alessandria,AN:ancona,AO:aosta|valle d'aosta,AR:arezzo,AP:ascoli piceno,AT:asti,AV:avellino,BA:bari,BT:barletta-andria-trani|barletta andria trani,BL:belluno,BN:benevento,BG:bergamo,BI:biella,BO:bologna,BZ:bolzano|bozen,BS:brescia,BR:brindisi,CA:cagliari,CL:caltanissetta,CB:campobasso,CE:caserta,CT:catania,CZ:catanzaro,CH:chieti,CO:como,CS:cosenza,CR:cremona,KR:crotone,CN:cuneo,EN:enna,FM:fermo,FE:ferrara,FI:firenze,FG:foggia,FC:forli-cesena|forlì-cesena|forli cesena,FR:frosinone,GE:genova,GO:gorizia,GR:grosseto,IM:imperia,IS:isernia,SP:la spezia,AQ:l'aquila|aquila,LT:latina,LE:lecce,LC:lecco,LI:livorno,LO:lodi,LU:lucca,MC:macerata,MN:mantova,MS:massa-carrara|massa carrara|massa,MT:matera,ME:messina,MI:milano,MO:modena,MB:monza e della brianza|monza e brianza|monza,NA:napoli,NO:novara,NU:nuoro,OR:oristano,PD:padova,PA:palermo,PR:parma,PV:pavia,PG:perugia,PU:pesaro e urbino|pesaro urbino|pesaro,PE:pescara,PC:piacenza,PI:pisa,PT:pistoia,PN:pordenone,PZ:potenza,PO:prato,RG:ragusa,RA:ravenna,RC:reggio calabria|reggio di calabria,RE:reggio emilia|reggio nell'emilia,RI:rieti,RN:rimini,RM:roma,RO:rovigo,SA:salerno,SS:sassari,SV:savona,SI:siena,SR:siracusa,SO:sondrio,SU:sud sardegna,TA:taranto,TE:teramo,TR:terni,TO:torino,TP:trapani,TN:trento,TV:treviso,TS:trieste,UD:udine,VA:varese,VE:venezia,VB:verbano-cusio-ossola|verbano cusio ossola,VC:vercelli,VR:verona,VV:vibo valentia,VI:vicenza,VT:viterbo".split(',')) { const [k, v] = x.split(':'); for (const n of v.split('|')) m[n] = k; } return m; })();
+function siglaProv(s) {
+  const t = String(s || '').trim(); if (/^[A-Za-z]{2}$/.test(t)) return t.toUpperCase();
+  const n = t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^(provincia di|prov\.?|citta metropolitana di)\s+/, '').trim();
+  return PROV[n] || PROV[t.toLowerCase()] || t.slice(0, 2).toUpperCase();
+}
+
 function normale(o, righe) {
   const a = o.ShippingAddress || {};
   const st = o.OrderStatus;
@@ -42,7 +50,7 @@ function normale(o, righe) {
     canale: 'amazon', canaleNome: 'Amazon', rif: o.AmazonOrderId, at: Date.parse(o.PurchaseDate) || Date.now(),
     stato: st === 'Shipped' ? 'Spedito' : st === 'Pending' ? 'Da confermare' : 'Confermato', annullato: st === 'Canceled',
     cliente: a.Name || o.BuyerInfo?.BuyerName || 'Cliente Amazon', tel: a.Phone || '', email: o.BuyerInfo?.BuyerEmail || '',
-    ind: [a.AddressLine1, a.AddressLine2, a.AddressLine3].filter(Boolean).join(', '), cap: a.PostalCode || '', citta: a.City || '', prov: String(a.StateOrRegion || '').slice(0, 2).toUpperCase(), paese: a.CountryCode || 'IT',
+    ind: [a.AddressLine1, a.AddressLine2, a.AddressLine3].filter(Boolean).join(', '), cap: a.PostalCode || '', citta: a.City || '', prov: siglaProv(a.StateOrRegion), paese: a.CountryCode || 'IT',
     righe: righe.map((r) => ({ codice: r.SellerSKU || r.ASIN, descr: String(r.Title || '').slice(0, 160), qty: Number(r.QuantityOrdered) || 1, prezzo: eur((Number(r.ItemPrice?.Amount) || 0) / (Number(r.QuantityOrdered) || 1)), lineId: r.OrderItemId })),
     totale: eur(o.OrderTotal?.Amount), spedizione: eur(righe.reduce((s, r) => s + (Number(r.ShippingPrice?.Amount) || 0), 0)), metodo: 'Amazon',
     mp: { righe: righe.map((r) => ({ orderItemId: r.OrderItemId, quantity: Number(r.QuantityOrdered) || 1 })), entro: o.LatestShipDate || '', prime: !!o.IsPrime },
