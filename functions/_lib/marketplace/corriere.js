@@ -111,9 +111,13 @@ async function creaV3(c, o, p, peso, colli, opz, env) {
     address_line_2: p.address_2 || undefined, postal_code: p.postal_code, city: p.city, country_code: p.country,
     ...(p.to_state ? { state_province_code: (p.country === 'IT' ? 'IT-' : '') + p.to_state } : {}), ...(p.telephone ? { phone_number: p.telephone } : {}), ...(p.email ? { email: p.email } : {}), ...(p.company_name ? { company_name: p.company_name } : {}) };
   const pesoCollo = (peso / colli).toFixed(3);
+  // misure del collo (alcuni corrieri le vogliono, es. Poste): da quelle scritte nell'evasione o standard per fascia di peso
+  const kgC = peso / colli;
+  const [L, W, H] = opz.misure || (kgC <= 2 ? [30, 20, 12] : kgC <= 5 ? [40, 30, 20] : kgC <= 10 ? [50, 40, 30] : kgC <= 20 ? [60, 40, 40] : kgC <= 30 ? [80, 50, 40] : [100, 60, 50]);
+  const misure = { length: String(L), width: String(W), height: String(H), unit: 'cm' };
   // servizio: si cerca tra le opzioni v3 per questo pacco, stesso corriere del servizio scelto nelle impostazioni, il più economico
   const so = await v3json(c, '/shipping-options', { from_address: { country_code: 'IT', postal_code: '80020' }, to_address: { country_code: to.country_code, postal_code: to.postal_code, city: to.city },
-    parcels: Array.from({ length: colli }, () => ({ weight: { value: pesoCollo, unit: 'kg' } })), calculate_quotes: true }, opz, 'sendcloud opzioni');
+    parcels: Array.from({ length: colli }, () => ({ weight: { value: pesoCollo, unit: 'kg' }, dimensions: misure })), calculate_quotes: true }, opz, 'sendcloud opzioni');
   if (!so.ok) throw new Error('Sendcloud (servizi): ' + errV3(so));
   const tutte = so.j.data || [];
   await opz.traccia?.('sendcloud: servizi ' + tutte.map((x) => x.code + ' ' + (x.quotes?.[0]?.price?.total?.value ?? '?') + (x.requirements?.is_service_point_required ? ' SP' : '')).join(' | ').slice(0, 1500));
@@ -138,7 +142,7 @@ async function creaV3(c, o, p, peso, colli, opz, env) {
     ship_with: { type: 'shipping_option_code', properties: { shipping_option_code: scelta.code, ...(scelta.contract?.id ? { contract_id: scelta.contract.id } : {}) } },
     order_number: p.order_number || undefined, external_reference_id: 'semi-' + (o.id || p.order_number),
     total_order_price: { currency: 'EUR', value: p.total_order_value },
-    parcels: Array.from({ length: colli }, () => ({ weight: { value: pesoCollo, unit: 'kg' } })),
+    parcels: Array.from({ length: colli }, () => ({ weight: { value: pesoCollo, unit: 'kg' }, dimensions: misure })),
   };
   const r = await v3json(c, '/shipments/announce', corpo, opz, 'sendcloud crea');
   if (!r.ok && r.status !== 409) throw new Error('Sendcloud: ' + errV3(r));
