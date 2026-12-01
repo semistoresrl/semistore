@@ -21,14 +21,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Scansione OWASP ZAP (sito e app, senza attacchi distruttivi)
-        uses: zaproxy/action-baseline@v0.14.0
+        uses: zaproxy/action-baseline@v0.15.0
         with:
           target: https://semistore.it
           allow_issue_writing: true
           issue_title: Scansione vulnerabilità mensile – risultati
           artifact_name: zap-semistore
       - name: Scansione OWASP ZAP app di gestione
-        uses: zaproxy/action-baseline@v0.14.0
+        uses: zaproxy/action-baseline@v0.15.0
         with:
           target: https://semistore.it/gestione/
           allow_issue_writing: false
