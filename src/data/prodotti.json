@@ -115985,5 +115985,67 @@
 "Fai da te"
 ],
 "fontePrezzo": "app"
+},
+{
+"id": 6719,
+"slug": "black-decker-nastri-abrasivi-75-x-533-mm-confezione-3-pezzi-x33181",
+"marca": "BLACK+DECKER",
+"nome": "Nastri abrasivi 75 x 533 mm, confezione 3 pezzi",
+"modello": "X33181",
+"codice": "X33181-XJ",
+"categoria": "Lame, dischi e abrasivi",
+"prezzo": 1016,
+"volt": "",
+"immagineOrigine": "",
+"nota": "",
+"immagineDewalt": "",
+"sottotitolo": "Nastri abrasivi per levigatrice a nastro",
+"descrizione": "Confezione da 3 nastri abrasivi BLACK+DECKER da 75 x 533 mm per levigatrici a nastro, per sgrossare e livellare legno e superfici verniciate.",
+"caratteristiche": [
+"Marca: BLACK+DECKER",
+"Codice articolo: X33181-XJ",
+"Misura: 75 x 533 mm",
+"Pezzi: 3",
+"Per levigatrici a nastro"
+],
+"dotazione": "",
+"disponibilita": "disponibile",
+"punti": [],
+"impieghi": [
+"Levigatura legno",
+"Sverniciatura"
+],
+"fontePrezzo": "app"
+},
+{
+"id": 6720,
+"slug": "black-decker-lame-per-seghetto-alternativo-legno-tagli-curvi-3-pezzi-x21003",
+"marca": "BLACK+DECKER",
+"nome": "Lame per seghetto alternativo legno, tagli curvi, 3 pezzi",
+"modello": "X21003",
+"codice": "X21003",
+"categoria": "Lame, dischi e abrasivi",
+"prezzo": 588,
+"volt": "",
+"immagineOrigine": "",
+"nota": "",
+"immagineDewalt": "",
+"sottotitolo": "Lame per tagli curvi e puliti nel legno",
+"descrizione": "Confezione da 3 lame BLACK+DECKER per seghetto alternativo, con dentatura rettificata per tagli curvi e puliti nel legno.",
+"caratteristiche": [
+"Marca: BLACK+DECKER",
+"Codice articolo: X21003",
+"Pezzi: 3",
+"Dentatura rettificata",
+"Per tagli curvi nel legno"
+],
+"dotazione": "",
+"disponibilita": "disponibile",
+"punti": [],
+"impieghi": [
+"Falegnameria",
+"Fai da te"
+],
+"fontePrezzo": "app"
 }
 ]
