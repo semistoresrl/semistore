@@ -102,3 +102,40 @@ export async function evadi(env, ordine, opz = {}) {
   }
   return { ...et, tracking: trk, corriere: cor, nota: ['Spedizione confermata su Amazon con il tracciamento', et.nota].filter(Boolean).join(' · '), evaso: { marketplace: true } };
 }
+
+// ---------- quantità (Listings Items API) ----------
+// Porta su Amazon la giacenza dell'app per ogni SKU (lo SKU Amazon è il codice articolo). Il prezzo non si tocca:
+// su Amazon vale la regola netto ÷ 0,85 decisa a parte. Serve il ruolo "Product Listing" dell'app SP-API.
+const VENDITORE = 'ACW2DE554ENYF';
+export async function offerte(c) {
+  const out = []; let tok = '';
+  for (let i = 0; i < 20; i++) {
+    const q = new URLSearchParams({ marketplaceIds: IT, includedData: 'summaries,fulfillmentAvailability,issues', pageSize: '20' });
+    if (tok) q.set('pageToken', tok);
+    const j = await sp(c, 'GET', `/listings/2021-08-01/items/${c.sellerId || VENDITORE}?${q}`);
+    for (const it of j.items || []) {
+      const s = (it.summaries || [])[0] || {};
+      const fa = (it.fulfillmentAvailability || []).find((f) => f.fulfillmentChannelCode === 'DEFAULT') || {};
+      out.push({ sku: it.sku, asin: s.asin, tipo: s.productType, stato: s.status || [], qty: Number(fa.quantity ?? -1), problemi: (it.issues || []).map((x) => `${x.severity}: ${x.message}`).slice(0, 3) });
+    }
+    tok = j.pagination?.nextToken || ''; if (!tok) break;
+  }
+  return out;
+}
+export async function allineaQuantita(env, c, voluti, norm) {
+  if (!stato(c).ok) return { saltato: 'Amazon non collegato' };
+  const lista = await offerte(c);
+  const cambi = [], errori = [];
+  for (const o of lista) {
+    const v = voluti[norm(o.sku)];
+    if (!v || !o.tipo) continue;
+    const qty = Math.max(0, Math.floor(v.qty || 0));
+    if (qty === o.qty) continue;
+    try {
+      await sp(c, 'PATCH', `/listings/2021-08-01/items/${c.sellerId || VENDITORE}/${encodeURIComponent(o.sku)}?marketplaceIds=${IT}`,
+        { productType: o.tipo, patches: [{ op: 'replace', path: '/attributes/fulfillment_availability', value: [{ fulfillment_channel_code: 'DEFAULT', quantity: qty }] }] });
+      cambi.push({ sku: o.sku, prima: o.qty, ora: qty });
+    } catch (e) { errori.push(`${o.sku}: ${e.message}`); }
+  }
+  return { offerte: lista.length, cambi, errori: errori.slice(0, 10), problemi: lista.filter((o) => o.problemi.length).map((o) => ({ sku: o.sku, stato: o.stato, problemi: o.problemi })) };
+}
