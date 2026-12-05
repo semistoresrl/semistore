@@ -139,3 +139,14 @@ export async function allineaQuantita(env, c, voluti, norm) {
   }
   return { offerte: lista.length, cambi, errori: errori.slice(0, 10), problemi: lista.filter((o) => o.problemi.length).map((o) => ({ sku: o.sku, stato: o.stato, problemi: o.problemi })) };
 }
+
+// ---------- nuove schede prodotto (Listings Items API) ----------
+export async function schemaTipo(c, tipo) {
+  const j = await sp(c, 'GET', `/definitions/2020-09-01/productTypes/${encodeURIComponent(tipo)}?marketplaceIds=${IT}&requirements=LISTING&locale=it_IT&sellerId=${c.sellerId || VENDITORE}`);
+  const s = await chiamaJson(j.schema.link.resource, {}, 'Amazon schema');
+  return { obbligatori: s.required || [], proprieta: Object.keys(s.properties || {}) };
+}
+export async function creaScheda(c, sku, tipo, attributi, soloVerifica = false) {
+  const q = new URLSearchParams({ marketplaceIds: IT, issueLocale: 'it_IT' }); if (soloVerifica) q.set('mode', 'VALIDATION_PREVIEW');
+  return sp(c, 'PUT', `/listings/2021-08-01/items/${c.sellerId || VENDITORE}/${encodeURIComponent(sku)}?${q}`, { productType: tipo, requirements: 'LISTING', attributes: attributi });
+}
