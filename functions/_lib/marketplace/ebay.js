@@ -102,7 +102,8 @@ export async function inserzioniAttive(c) {
     for (const it of items) {
       const venduti = Number(xmlv(xmlv(it, 'SellingStatus'), 'QuantitySold')) || 0;
       out.push({ id: xmlv(it, 'ItemID'), sku: xmlv(it, 'SKU'), qty: (Number(xmlv(it, 'Quantity')) || 0) - venduti, disp: Number(xmlv(it, 'QuantityAvailable')) || null,
-        prezzo: Math.round(Number(xmlv(xmlv(it, 'SellingStatus'), 'CurrentPrice') || xmlv(it, 'CurrentPrice') || 0) * 100) });
+        prezzo: Math.round(Number(xmlv(xmlv(it, 'SellingStatus'), 'CurrentPrice') || xmlv(it, 'CurrentPrice') || 0) * 100),
+        cat: xmlv(xmlv(it, 'PrimaryCategory'), 'CategoryID') || '' });
     }
     const tot = Number(xmlv(xmlv(t, 'PaginationResult'), 'TotalNumberOfPages')) || 1;
     if (pag >= tot) break;
@@ -112,6 +113,18 @@ export async function inserzioniAttive(c) {
 
 // porta su eBay le giacenze e i prezzi dell'app. voluti: { SKU normalizzato: { qty, prezzo } }.
 // Con quantità 0 l'inserzione resta (esaurita) e torna visibile quando rientra la merce.
+// Prezzo eBay = stesso netto del sito (regola marketplace del 25/11, ripristinata il 05/12):
+//   netto sito = prezzo − 1,5% − 0,25 € (Stripe); eBay trattiene commissione + 0,35% (adeguamento normativo)
+//   anche sulla spedizione pagata dal cliente, più 0,35 € a ordine. Commissione: 6,5% macchine elettriche, 12% giardino, 11% il resto.
+const CAT_ELETTRICI = new Set(['168134', '184655', '184654', '177000', '42275', '42284', '632']);
+const CAT_GIARDINO = new Set(['71278', '71268', '85915']);
+export function prezzoEbay(centSito, cat, spedCent = 0) {
+  if (!(centSito > 0)) return 0;
+  const f = (CAT_ELETTRICI.has(String(cat)) ? 0.065 : CAT_GIARDINO.has(String(cat)) ? 0.12 : 0.11) + 0.0035;
+  const netto = centSito - 0.015 * centSito - 25;
+  return Math.max(centSito, Math.ceil((netto + 35 + f * (spedCent || 0)) / (1 - f) - 1e-6));
+}
+
 export async function allineaInventario(env, c, voluti, norm) {
   if (!stato(c).ok) return { saltato: 'eBay non collegato' };
   try { await trading(c, 'SetUserPreferences', '<OutOfStockControlPreference>true</OutOfStockControlPreference>'); } catch (e) { /* già attivo o non disponibile */ }
@@ -122,7 +135,7 @@ export async function allineaInventario(env, c, voluti, norm) {
     if (!v) continue;
     const qty = Math.max(0, Math.floor(v.qty || 0));
     const disp = a.disp ?? a.qty;
-    const prezzo = v.prezzo > 0 ? v.prezzo : 0;
+    const prezzo = v.prezzo > 0 ? prezzoEbay(v.prezzo, a.cat, v.sped) : 0;
     if (qty !== disp || (prezzo && Math.abs(prezzo - a.prezzo) >= 1)) cambi.push({ id: a.id, qty, prezzo: prezzo && Math.abs(prezzo - a.prezzo) >= 1 ? prezzo : 0, prima: disp });
   }
   const errori = [];

@@ -5,6 +5,7 @@ import { db, getImp, setImp } from './db.js';
 import { conti } from './marketplace/comune.js';
 import { allineaInventario, stato } from './marketplace/ebay.js';
 import { allineaQuantita as amazonQuantita } from './marketplace/amazon.js';
+import { pesoSped, costoSpedizione } from '../../src/data/spedizione.js';
 
 export const norm = (c) => String(c || '').toUpperCase().replace(/-[A-Z]{2}$/, '').replace(/ 10$/, '').replace(/[^A-Z0-9]/g, '');
 const PER_SLUG = {};
@@ -21,7 +22,8 @@ export async function allineaEbay(env, { forza = false } = {}) {
     let dati = {}; try { dati = r.dati ? JSON.parse(r.dati) : {}; } catch {}
     const p = PER_SLUG[r.slug] || {};
     const prezzo = Number(r.prezzo) > 0 ? Number(r.prezzo) : Number(p.prezzo) || 0;
-    for (const cod of [p.codice, p.modello, dati.codice, dati.modello]) if (cod) voluti[norm(cod)] = { qty: Number(r.qty) || 0, prezzo };
+    const sped = prezzo > 0 ? costoSpedizione(pesoSped({ ...p, ...dati, prezzo }), prezzo) : 0; // spedizione pagata dal cliente (per la commissione eBay)
+    for (const cod of [p.codice, p.modello, dati.codice, dati.modello]) if (cod) voluti[norm(cod)] = { qty: Number(r.qty) || 0, prezzo, sped };
   }
   const esito = stato(c).ok ? await allineaInventario(env, c, voluti, norm) : { saltato: 'eBay non collegato' };
   let amazon = {};
