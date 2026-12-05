@@ -37,6 +37,8 @@ export function pesoSped(p) {
   }
   if (!(kg > 0)) {
     kg = TIPICO[p.categoria] ?? 3;
+    // 05/12: ricambi e consumabili piccoli (rocchetti, fili, catene, chiodini) non pesano come la macchina della loro categoria
+    if (Number(p.prezzo) > 0 && Number(p.prezzo) < 5000 && ['Giardino', 'Chiodatrici e fissaggio', 'Compressori e aria compressa', 'Aspirazione e pulizia'].includes(p.categoria)) kg = 1;
     // macchine grandi senza peso dichiarato (troncatrici, banchi, generatori…): meglio stare larghi
     if (Number(p.prezzo) >= 50000 && ['Seghe e troncatrici', 'Giardino', 'Aspirazione e pulizia', 'Compressori e aria compressa', 'Altri utensili', 'Tassellatori e demolitori'].includes(p.categoria)) kg = Math.max(kg, 18);
   }
