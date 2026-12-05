@@ -140,6 +140,33 @@ export async function allineaQuantita(env, c, voluti, norm) {
   return { offerte: lista.length, cambi, errori: errori.slice(0, 10), problemi: lista.filter((o) => o.problemi.length).map((o) => ({ sku: o.sku, stato: o.stato, problemi: o.problemi })) };
 }
 
+// 05/12: elenco con prezzo, modello di spedizione e quantità, per il controllo generale
+export async function offerteDettaglio(c) {
+  const out = []; let tok = '';
+  for (let i = 0; i < 20; i++) {
+    const q = new URLSearchParams({ marketplaceIds: IT, includedData: 'summaries,attributes,fulfillmentAvailability,issues', pageSize: '20' });
+    if (tok) q.set('pageToken', tok);
+    const j = await sp(c, 'GET', `/listings/2021-08-01/items/${c.sellerId || VENDITORE}?${q}`);
+    for (const it of j.items || []) {
+      const s = (it.summaries || [])[0] || {}, a = it.attributes || {};
+      const fa = (it.fulfillmentAvailability || []).find((f) => f.fulfillmentChannelCode === 'DEFAULT') || {};
+      const po = (a.purchasable_offer || [])[0] || {};
+      out.push({ sku: it.sku, asin: s.asin, tipo: s.productType, stato: s.status || [], qty: Number(fa.quantity ?? -1),
+        prezzo: po.our_price?.[0]?.schedule?.[0]?.value_with_tax ?? null, spedizione: a.merchant_shipping_group?.[0]?.value ?? null,
+        problemi: (it.issues || []).map((x) => `${x.severity}: ${x.message}`).slice(0, 3) });
+    }
+    tok = j.pagination?.nextToken || ''; if (!tok) break;
+  }
+  return out;
+}
+export async function impostaOfferta(c, sku, tipo, { prezzo, spedizione } = {}) {
+  const patches = [];
+  if (prezzo != null) patches.push({ op: 'replace', path: '/attributes/purchasable_offer', value: [{ marketplace_id: IT, currency: 'EUR', our_price: [{ schedule: [{ value_with_tax: Number(prezzo) }] }] }] });
+  if (spedizione) patches.push({ op: 'replace', path: '/attributes/merchant_shipping_group', value: [{ marketplace_id: IT, value: spedizione }] });
+  if (!patches.length) return { saltato: true };
+  return sp(c, 'PATCH', `/listings/2021-08-01/items/${c.sellerId || VENDITORE}/${encodeURIComponent(sku)}?marketplaceIds=${IT}&issueLocale=it_IT`, { productType: tipo, patches });
+}
+
 // ---------- nuove schede prodotto (Listings Items API) ----------
 export async function schemaTipo(c, tipo) {
   const j = await sp(c, 'GET', `/definitions/2020-09-01/productTypes/${encodeURIComponent(tipo)}?marketplaceIds=${IT}&requirements=LISTING&locale=it_IT&sellerId=${c.sellerId || VENDITORE}`);

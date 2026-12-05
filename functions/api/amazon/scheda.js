@@ -1,10 +1,12 @@
 // Schede prodotto Amazon (solo amministratore).
 //  POST {azione:"schema", tipo}                         → attributi obbligatori del tipo di prodotto
+//  POST {azione:"offerte"} → tutte le offerte con prezzo, modello di spedizione, quantità e problemi
+//  POST {azione:"offerta", sku, tipo, prezzo?, spedizione?} → cambia prezzo (IVA inclusa) e/o modello di spedizione
 //  POST {azione:"crea", sku, tipo, attributi, verifica?} → crea o aggiorna la scheda (verifica: solo controllo, non pubblica)
 import { json } from '../../_lib/db.js';
 import { autorizzato } from '../../_lib/gestione.js';
 import { conti } from '../../_lib/marketplace/comune.js';
-import { schemaTipo, creaScheda } from '../../_lib/marketplace/amazon.js';
+import { schemaTipo, creaScheda, offerteDettaglio, impostaOfferta } from '../../_lib/marketplace/amazon.js';
 
 export async function onRequestPost({ request, env }) {
   const u = await autorizzato(request, env);
@@ -14,6 +16,8 @@ export async function onRequestPost({ request, env }) {
   try {
     if (b.azione === 'schema') return json({ ok: true, ...(await schemaTipo(c, b.tipo)) });
     if (b.azione === 'crea') return json({ ok: true, esito: await creaScheda(c, b.sku, b.tipo, b.attributi || {}, !!b.verifica) });
+    if (b.azione === 'offerte') return json({ ok: true, offerte: await offerteDettaglio(c) });
+    if (b.azione === 'offerta') return json({ ok: true, esito: await impostaOfferta(c, b.sku, b.tipo, { prezzo: b.prezzo, spedizione: b.spedizione }) });
     return json({ error: 'azione non valida' }, 400);
   } catch (e) { return json({ error: e.message, dati: e.dati }, 422); }
 }
