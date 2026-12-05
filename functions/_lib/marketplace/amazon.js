@@ -167,6 +167,13 @@ export async function impostaOfferta(c, sku, tipo, { prezzo, spedizione } = {}) 
   return sp(c, 'PATCH', `/listings/2021-08-01/items/${c.sellerId || VENDITORE}/${encodeURIComponent(sku)}?marketplaceIds=${IT}&issueLocale=it_IT`, { productType: tipo, patches });
 }
 
+export async function leggiScheda(c, sku) {
+  return sp(c, 'GET', `/listings/2021-08-01/items/${c.sellerId || VENDITORE}/${encodeURIComponent(sku)}?marketplaceIds=${IT}&includedData=summaries,attributes,issues&issueLocale=it_IT`);
+}
+export async function modificaScheda(c, sku, tipo, patches) {
+  return sp(c, 'PATCH', `/listings/2021-08-01/items/${c.sellerId || VENDITORE}/${encodeURIComponent(sku)}?marketplaceIds=${IT}&issueLocale=it_IT`, { productType: tipo, patches });
+}
+
 // ---------- nuove schede prodotto (Listings Items API) ----------
 export async function schemaTipo(c, tipo) {
   const j = await sp(c, 'GET', `/definitions/2020-09-01/productTypes/${encodeURIComponent(tipo)}?marketplaceIds=${IT}&requirements=LISTING&locale=it_IT&sellerId=${c.sellerId || VENDITORE}`);
