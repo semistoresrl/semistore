@@ -7,6 +7,7 @@ import { autorizzato } from '../_lib/gestione.js';
 import { configurato } from '../_lib/tiktok.js';
 import { sincronizza } from '../_lib/sincronizza.js';
 import { riprovaRicostruzione } from '../_lib/ricostruzione.js';
+import { allineaEbay } from '../_lib/ebaysync.js';
 
 const norm = (c) => String(c || '').toUpperCase().replace(/-[A-Z]{2}$/, '').replace(/[^A-Z0-9]/g, '');
 const PER_CODICE = {};
@@ -77,6 +78,8 @@ export async function onRequestPost({ request, env, waitUntil }) {
   for (let i = 0; i < istr.length; i += 100) await d.batch(istr.slice(i, i + 100));
   esito.daSincronizzareTikTok = tiktok ? (await d.prepare('SELECT COUNT(*) n FROM giacenze WHERE tt_da_sync=1').first()).n : 0;
   if (tiktok) waitUntil(sincronizza(env, new URL(request.url).origin, { limite: 40 }).catch(() => {}));
+  // eBay: quantità e prezzi subito allineati (vendite al banco o su altri canali scalano anche lì)
+  waitUntil(allineaEbay(env, { forza: true }).catch(() => {}));
   // ricostruisce il sito (pagine, feed Google/Meta/WhatsApp, checkout) con i valori nuovi: deploy hook di Cloudflare Pages
   esito.ricostruzione = await ricostruisci(env, b.ricostruisci !== false && esito.salvati > 0);
   // primo invio dall'app (fine inventario): da qui in poi le vendite TikTok scalano anche il magazzino dell'app

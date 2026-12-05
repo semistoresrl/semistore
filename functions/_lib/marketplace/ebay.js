@@ -5,7 +5,8 @@ import { chiamaJson, eur } from './comune.js';
 import { creaEtichetta } from './corriere.js';
 
 const API = 'https://api.ebay.com';
-const SCOPE = 'https://api.ebay.com/oauth/api_scope/sell.fulfillment';
+// permessi chiesti al collegamento: ordini, inventario (quantità e prezzi) e base (Trading API)
+export const SCOPE = ['https://api.ebay.com/oauth/api_scope', 'https://api.ebay.com/oauth/api_scope/sell.fulfillment', 'https://api.ebay.com/oauth/api_scope/sell.inventory'].join(' ');
 export const info = { id: 'ebay', nome: 'eBay', etichettaDalMarketplace: false, pannello: 'https://www.ebay.it/sh/ord' };
 export const stato = (c) => (c?.clientId && c?.clientSecret && c?.refreshToken ? { ok: true, testo: 'Collegato: ordini e tracciamento automatici' } : { ok: false, testo: 'Da collegare: servono le chiavi API eBay' });
 
@@ -15,7 +16,7 @@ async function token(c) {
   if (t && t.scade > Date.now() + 60000) return t.v;
   const j = await chiamaJson(`${API}/identity/v1/oauth2/token`, { method: 'POST',
     headers: { authorization: 'Basic ' + btoa(`${c.clientId}:${c.clientSecret}`), 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: c.refreshToken, scope: SCOPE }) }, 'eBay accesso');
+    body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: c.refreshToken, scope: c.scope || SCOPE }) }, 'eBay accesso');
   cache.set(k, { v: j.access_token, scade: Date.now() + (Number(j.expires_in) || 7200) * 1000 });
   return j.access_token;
 }
@@ -66,4 +67,68 @@ export async function evadi(env, ordine, opz = {}) {
     body: JSON.stringify({ lineItems: (j.lineItems || []).map((li) => ({ lineItemId: li.lineItemId, quantity: Number(li.quantity) || 1 })),
       shippedDate: new Date().toISOString(), shippingCarrierCode: CODICI[cor] || cor || 'Other', trackingNumber: String(trk).split(' ')[0] }) }, 'eBay spedizione');
   return { ...et, tracking: trk, corriere: cor, nota: ['Tracciamento inviato a eBay, ordine segnato come spedito', et.nota].filter(Boolean).join(' · '), evaso: { marketplace: true } };
+}
+
+// ---------- collegamento (OAuth) ----------
+// L'amministratore inserisce Client ID, Client Secret e RuName (developer.ebay.com) in Impostazioni; poi "Collega eBay"
+// apre il consenso di eBay e il ritorno salva il refresh token (valido 18 mesi). Nessun segreto passa dall'app.
+export const urlConsenso = (c, stato) => `https://auth.ebay.com/oauth2/authorize?client_id=${encodeURIComponent(c.clientId)}&response_type=code&redirect_uri=${encodeURIComponent(c.ruName)}&scope=${encodeURIComponent(SCOPE)}&state=${encodeURIComponent(stato)}&locale=it-IT`;
+export async function scambiaCodice(c, code) {
+  const j = await chiamaJson(`${API}/identity/v1/oauth2/token`, { method: 'POST',
+    headers: { authorization: 'Basic ' + btoa(`${c.clientId}:${c.clientSecret}`), 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: c.ruName }) }, 'eBay collegamento');
+  if (!j.refresh_token) throw new Error('eBay non ha restituito il refresh token');
+  return { refreshToken: j.refresh_token, scope: SCOPE, collegatoAt: Date.now() };
+}
+
+// ---------- Trading API (inserzioni create da file) ----------
+const xmlv = (x, tag) => { const m = String(x).match(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`)); return m ? m[1] : ''; };
+const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+async function trading(c, call, corpo) {
+  const r = await fetch(`${API}/ws/api.dll`, { method: 'POST', headers: {
+    'X-EBAY-API-IAF-TOKEN': await token(c), 'X-EBAY-API-CALL-NAME': call, 'X-EBAY-API-SITEID': '101', 'X-EBAY-API-COMPATIBILITY-LEVEL': '1193', 'content-type': 'text/xml' },
+    body: `<?xml version="1.0" encoding="utf-8"?><${call}Request xmlns="urn:ebay:apis:eBLBaseComponents"><ErrorLanguage>it_IT</ErrorLanguage>${corpo}</${call}Request>` });
+  const t = await r.text();
+  if (!r.ok || /<Ack>Failure<\/Ack>/.test(t)) throw new Error(`eBay ${call}: ${xmlv(t, 'LongMessage') || xmlv(t, 'ShortMessage') || 'HTTP ' + r.status}`);
+  return t;
+}
+
+// inserzioni attive: [{ id, sku, qty (disponibile), prezzo (centesimi) }]
+export async function inserzioniAttive(c) {
+  const out = [];
+  for (let pag = 1; pag <= 20; pag++) {
+    const t = await trading(c, 'GetMyeBaySelling', `<ActiveList><Include>true</Include><Pagination><EntriesPerPage>200</EntriesPerPage><PageNumber>${pag}</PageNumber></Pagination></ActiveList><DetailLevel>ReturnAll</DetailLevel>`);
+    const items = String(t).match(/<Item>[\s\S]*?<\/Item>/g) || [];
+    for (const it of items) {
+      const venduti = Number(xmlv(xmlv(it, 'SellingStatus'), 'QuantitySold')) || 0;
+      out.push({ id: xmlv(it, 'ItemID'), sku: xmlv(it, 'SKU'), qty: (Number(xmlv(it, 'Quantity')) || 0) - venduti, disp: Number(xmlv(it, 'QuantityAvailable')) || null,
+        prezzo: Math.round(Number(xmlv(xmlv(it, 'SellingStatus'), 'CurrentPrice') || xmlv(it, 'CurrentPrice') || 0) * 100) });
+    }
+    const tot = Number(xmlv(xmlv(t, 'PaginationResult'), 'TotalNumberOfPages')) || 1;
+    if (pag >= tot) break;
+  }
+  return out;
+}
+
+// porta su eBay le giacenze e i prezzi dell'app. voluti: { SKU normalizzato: { qty, prezzo } }.
+// Con quantità 0 l'inserzione resta (esaurita) e torna visibile quando rientra la merce.
+export async function allineaInventario(env, c, voluti, norm) {
+  if (!stato(c).ok) return { saltato: 'eBay non collegato' };
+  try { await trading(c, 'SetUserPreferences', '<OutOfStockControlPreference>true</OutOfStockControlPreference>'); } catch (e) { /* già attivo o non disponibile */ }
+  const attive = await inserzioniAttive(c);
+  const cambi = [];
+  for (const a of attive) {
+    const v = voluti[norm(a.sku)];
+    if (!v) continue;
+    const qty = Math.max(0, Math.floor(v.qty || 0));
+    const disp = a.disp ?? a.qty;
+    const prezzo = v.prezzo > 0 ? v.prezzo : 0;
+    if (qty !== disp || (prezzo && Math.abs(prezzo - a.prezzo) >= 1)) cambi.push({ id: a.id, qty, prezzo: prezzo && Math.abs(prezzo - a.prezzo) >= 1 ? prezzo : 0, prima: disp });
+  }
+  const errori = [];
+  for (let i = 0; i < cambi.length; i += 4) {
+    const blocco = cambi.slice(i, i + 4).map((x) => `<InventoryStatus><ItemID>${esc(x.id)}</ItemID><Quantity>${x.qty}</Quantity>${x.prezzo ? `<StartPrice>${(x.prezzo / 100).toFixed(2)}</StartPrice>` : ''}</InventoryStatus>`).join('');
+    try { await trading(c, 'ReviseInventoryStatus', blocco); } catch (e) { errori.push(e.message); }
+  }
+  return { attive: attive.length, aggiornate: cambi.length - errori.length * 0, cambi: cambi.slice(0, 50), errori: errori.slice(0, 10), senzaCodice: attive.filter((a) => !voluti[norm(a.sku)]).map((a) => a.sku || a.id).slice(0, 50) };
 }
