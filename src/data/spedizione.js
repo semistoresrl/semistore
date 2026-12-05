@@ -1,16 +1,16 @@
-// Spedizione con Poste Delivery Business (tramite Sendcloud), aggiornato il 30/11/2026.
-// Prezzo al cliente per fascia di peso, IVA inclusa. Stesso file per sito, carrello, checkout, feed
-// (Google, Meta, Trovaprezzi) e app: un solo posto da cambiare. Importi in centesimi.
+// Spedizione con Poste Delivery Business (tramite Sendcloud), aggiornato il 05/12/2026:
+// prezzo al cliente = costo Sendcloud per fascia di peso + IVA 22% (nessun ricarico).
+// Stesso file per sito, carrello, checkout, feed (Google, Meta, Trovaprezzi) e app. Importi in centesimi.
 export const CORRIERE = 'Poste Delivery Business';
 export const FASCE = [
-  { max: 2, prezzo: 932 },
-  { max: 5, prezzo: 1049 },
-  { max: 10, prezzo: 1301 },
-  { max: 20, prezzo: 1538 },
-  { max: 30, prezzo: 1870 },
-  { max: 50, prezzo: 6905 },
-  { max: 70, prezzo: 7642 },
-  { max: 100, prezzo: 8380 },
+  { max: 2, prezzo: 820 },   // Sendcloud 6,72 + IVA
+  { max: 5, prezzo: 938 },   // 7,69
+  { max: 10, prezzo: 1193 }, // 9,78
+  { max: 20, prezzo: 1434 }, // 11,75
+  { max: 30, prezzo: 1769 }, // 14,50
+  { max: 50, prezzo: 6864 }, // 56,26
+  { max: 70, prezzo: 7609 }, // 62,37
+  { max: 100, prezzo: 8357 },// 68,50
 ];
 export const GRATIS_DA = 9900; // spedizione gratuita da 99 € di prodotti…
 export const GRATIS_MAX_KG = 30; // …per pacchi fino a 30 kg (oltre, il corriere costa troppo e si paga sempre)
