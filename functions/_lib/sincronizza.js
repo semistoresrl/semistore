@@ -2,6 +2,7 @@
 // Ogni chiamata lavora un blocco di prodotti (limite di richieste di Cloudflare): l'app interna
 // richiama /api/tiktok/sync finché "restanti" arriva a 0.
 import prodotti from '../../src/data/prodotti.json';
+import fotoSito from '../../src/data/foto.json';
 import { db, getImp, setImp } from './db.js';
 import { chiama, magazzino, caricaFoto, categoriaConsigliata, marchio, attributi } from './tiktok.js';
 import { prodottoTikTokPer, ttProdottiLetti } from './tiktok-dati.js';
@@ -97,6 +98,10 @@ function descrizione(p) {
 
 function foto(p, origin) {
   const l = [];
+  // 05/12: prima la foto del sito (foto.json: true = file locale a fondo bianco, stringa = indirizzo)
+  const fs = fotoSito[p.slug];
+  if (fs === true) l.push(`/img/prodotti/${p.slug}-800.webp`);
+  else if (typeof fs === 'string' && fs) l.push(fs);
   if (p.immagineDewalt) l.push(p.immagineDewalt);
   for (const u of p.immagini || []) l.push(u);
   if (p.immagine) l.push(p.immagine);
