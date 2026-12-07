@@ -3988,7 +3988,7 @@ function openOrdine(o){
      +(trackUrl(g)?`<a class="btn" href="${esc(trackUrl(g))}" target="_blank" rel="noopener">${ic("truck")}Traccia</a>`:"")
      +(e?`<a class="btn" href="${esc(e)}" target="_blank" rel="noopener">${ic("ext")}${g.canale==="tiktok"?"Apri su TikTok":"Apri su Stripe"}</a>`:"")
      +(id&&prevStato==="Annullato"&&g.canale==="sito"&&(/^pi_/.test(String(g.rif||""))||g.sessione)?(g.rimborsoStripe?`<span class="badge st-Annullato">Rimborsato${g.rimborsoStripe.importo!=null?" "+eur(g.rimborsoStripe.importo):""} su Stripe</span>`:`<button class="btn pri edit-only" id="oRimb">${ic("euro")}Rimborsa su Stripe</button>`):"")
-     +(id&&SUL_SITO&&spSpedibile(g)&&g.stato!=="Annullato"?(g.evaso?.at?`<button class="btn" id="oEtR">${ic("truck")}Ristampa etichetta</button>${g.evaso.daConfermare?`<button class="btn pri edit-only" id="oEtT">${ic("barcode")}Scrivi tracking</button>`:""}`:g.stato==="Confermato"?`<button class="btn pri edit-only" id="oEtE">${ic("truck")}Evadi e stampa etichetta</button>`:""):"")
+     +(id&&SUL_SITO&&spSpedibile(g)&&g.stato!=="Annullato"?(g.evaso?.at?`<button class="btn" id="oEtR">${ic("truck")}Ristampa etichetta</button>${g.evaso.daConfermare?`<button class="btn pri edit-only" id="oEtT">${ic("barcode")}Scrivi tracking</button>`:""}`:spDaStampare(g)?`<button class="btn pri edit-only" id="oEtE">${ic("truck")}Evadi e stampa etichetta</button>`:""):"")
      +(id?`<button class="btn" id="oDdt">${ic("truck")}DDT</button>`:"")
      +(id&&g.stato!=="Annullato"?`<button class="btn edit-only" id="oFatt">🧾 ${g.fattura?.numero?"Fattura n. "+esc(g.fattura.numero):"Fattura"}</button>`:"")+(g.preventivoId?`<button class="btn" id="oPrev">${ic("clipboard")}${esc(g.preventivoNum||"Preventivo")}</button>`:"")+(g.tel?`<a class="btn" href="tel:${esc(g.tel)}">${ic("phone")}${esc(g.tel)}</a>`:"");
     const db=$("#oDdt"); if(db) db.onclick=()=>stampaDdtNum("ordiniWeb",id,o,()=>ddtDaOrdine({...gather(),id}));
@@ -6760,7 +6760,9 @@ const spCanale=id=>(SP.cfg?.canali||[]).find(c=>c.id===(id||"sito"))||{id,nome:C
 // ordini da spedire: in spedizione (i marketplace spediscono sempre), confermati, non ancora evasi
 const spMarket=o=>!SP_NOSTRI.includes(o.canale||"sito");
 const spSpedibile=o=>(o.consegna==="spedizione"||spMarket(o))&&o.canale!=="banco";
-const daSpedire=()=>S.ordiniWeb.filter(o=>spSpedibile(o)&&o.stato==="Confermato"&&!o.evaso?.at).sort((a,b)=>(a.spedireEntro||a.at||0)-(b.spedireEntro||b.at||0));
+// 07/12: un ordine TikTok già organizzato in Seller Center (In attesa del corriere → «Pronto») ma mai stampato dall'app resta da stampare
+const spDaStampare=o=>o.stato==="Confermato"||(o.stato==="Pronto"&&o.canale==="tiktok");
+const daSpedire=()=>S.ordiniWeb.filter(o=>spSpedibile(o)&&spDaStampare(o)&&!o.evaso?.at).sort((a,b)=>(a.spedireEntro||a.at||0)-(b.spedireEntro||b.at||0));
 const spDaConfermare=()=>S.ordiniWeb.filter(o=>o.evaso?.daConfermare&&!["Annullato","Consegnato"].includes(o.stato));
 const spPronti=()=>S.ordiniWeb.filter(o=>o.stato==="Pronto"&&o.evaso?.at&&!o.evaso?.diretta&&spSpedibile(o));
 // consegna fatta da noi: solo ordini del sito/diretti; proposta in automatico per Napoli e Caserta (province vicine)
