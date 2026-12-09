@@ -12,7 +12,7 @@
 import { json } from '../_lib/db.js';
 import { autorizzato, gdb } from '../_lib/gestione.js';
 import { canali, adattatore, slug, RISERVATI } from '../_lib/marketplace/index.js';
-import { conti, salvaConti, maschera, unisciConto, leggiOrdine, segnaEvaso, segnaSpediti, ordineMpInApp, salvaFile, leggiFile, b64 } from '../_lib/marketplace/comune.js';
+import { conti, salvaConti, maschera, unisciConto, leggiOrdine, segnaEvaso, segnaSpediti, ordineMpInApp, salvaFile, leggiFile, b64, pesoOrdine } from '../_lib/marketplace/comune.js';
 import { metodi, mittenti, nomeCorriere, prenotaRitiro, statoRitiro } from '../_lib/marketplace/corriere.js';
 import { getImp, setImp } from '../_lib/db.js';
 import { ordiniSitoMancanti } from '../_lib/marketplace/sito.js';
@@ -52,6 +52,12 @@ export async function onRequestPost({ request, env }) {
   const c = await conti(env);
   const chi = u.nome || u.email;
   try {
+    // 09/12: peso stimato di ogni ordine, per precompilare kg e colli in «Evadi e stampa»
+    if (b.azione === 'pesi') {
+      const out = {}; const pred = Number(c.pesoKg) || 2;
+      for (const id of (b.ids || []).map(String).slice(0, 100)) { const o = await leggiOrdine(env, id); if (o) out[id] = { kg: await pesoOrdine(env, o, pred), colli: 1 }; }
+      return json({ ok: true, pesi: out });
+    }
     if (b.azione === 'evadi' || b.azione === 'conferma') {
       const o = await leggiOrdine(env, b.id); if (!o) return json({ error: 'ordine non trovato' }, 404);
       if (o.stato === 'Annullato') return json({ error: 'ordine annullato: non si spedisce' }, 409);

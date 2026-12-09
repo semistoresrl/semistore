@@ -6863,6 +6863,9 @@ async function openEvadi(soli){
    <div id="evEsito"></div>
   </div>
   <div class="mf"><button class="btn" id="evImp">${ic("cog")}Marketplace e corriere</button><span class="sp" style="flex:1"></span><button class="btn" data-close>Chiudi</button><button class="btn pri big edit-only" id="evGo" ${lista.length?"":"disabled"}>${ic("truck")}<span id="evN"></span></button></div>`);
+  // 09/12: kg e colli precompilati (peso stimato dagli articoli, 1 collo); restano modificabili
+  if(sc){ const ids=lista.filter(o=>o.canale!=="tiktok").map(o=>o.id); ids.forEach(id=>{const c=document.querySelector(`[data-evc="${CSS.escape(id)}"]`); if(c&&!c.value) c.value=1;});
+    if(ids.length) spApi({azione:"pesi",ids}).then(r=>{ for(const [id,v] of Object.entries(r.pesi||{})){ const k=document.querySelector(`[data-evp="${CSS.escape(id)}"]`); if(k&&!k.value) k.value=String(v.kg); } }).catch(()=>{}); }
   const md=$("#modal");
   const conta=()=>{ const n=sel.size; $("#evN").textContent=n?`Evadi e stampa ${n} ${n===1?"etichetta":"etichette"}`:"Seleziona gli ordini"; $("#evGo").disabled=!n; };
   md.querySelectorAll("[data-evk]").forEach(c=>c.onchange=()=>{ c.checked?sel.add(c.dataset.evk):sel.delete(c.dataset.evk); conta(); });
