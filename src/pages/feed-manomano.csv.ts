@@ -16,7 +16,7 @@ const c = (s: unknown) => {
 const eur = (cent: number) => (cent / 100).toFixed(2);
 
 const COLONNE = ['sku', 'ean', 'sku_manufacturer', 'brand', 'manufacturer', 'merchant_category', 'title', 'description', 'product_url', 'image_1',
-  'weight', 'weight_unit', 'product_price_vat_inc', 'retail_price_vat_inc', 'quantity', 'shipping_price_vat_inc', 'shipping_time_carrier_grid_1'];
+  'weight', 'weight_unit', 'product_price_vat_inc', 'retail_price_vat_inc', 'quantity', 'shipping_price_vat_inc', 'carrier_grid_1', 'shipping_time_carrier_grid_1'];
 
 export const GET = () => {
   const lista = pubblicabili().filter((p: any) => p.disponibilita !== 'conferma' && Number(p.giacenza) > 0 && p.ean);
@@ -30,7 +30,7 @@ export const GET = () => {
     const desc = [p.sottotitolo, p.descrizione, ...(p.caratteristiche || [])].filter(Boolean).join(' · ');
     return [p.codice || p.modello, p.ean, p.modello, p.marca, p.marca, p.categoria, `${p.marca} ${p.nome}`, desc.slice(0, 3000),
       `${BASE}/prodotti/${p.slug}/`, img, kg, 'kg', eur(prezzo), eur(Math.max(p.prezzoListino || 0, p.prezzo)),
-      Math.floor(Number(p.giacenza) || 0), eur(sped), 2].map(c).join(';');
+      Math.floor(Number(p.giacenza) || 0), eur(sped), 'Poste Italiane', 2].map(c).join(';');
   });
   const csv = '﻿' + COLONNE.join(';') + '\n' + righe.join('\n') + '\n';
   return new Response(csv, { headers: { 'content-type': 'text/csv; charset=utf-8' } });
