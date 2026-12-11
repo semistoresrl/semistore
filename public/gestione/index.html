@@ -755,6 +755,7 @@ html,body{overscroll-behavior-x:none;max-width:100%}
 <a href="#sconti" data-v="sconti"><svg class="i"><use href="#i-tag"/></svg><span>Codici sconto</span></a>
 <a href="#tiktok" data-v="tiktok" class="adm-only"><svg class="i"><use href="#i-store"/></svg><span>TikTok Shop</span><span class="ct" id="ctTT" data-z>0</span></a>
 <a href="#canali" data-v="canali"><svg class="i"><use href="#i-plug"/></svg><span>Canali e integrazioni</span></a>
+<a href="#stampa" data-v="stampa"><svg class="i"><use href="#i-folder"/></svg><span>Kit stampa</span></a>
 <div class="ng">Sistema</div><a href="#impostazioni" data-v="impostazioni"><svg class="i"><use href="#i-cog"/></svg><span>Impostazioni</span></a>
 <a href="#utenti" data-v="utenti" class="adm-only"><svg class="i"><use href="#i-user"/></svg><span>Utenti</span></a>
 <a href="#registro" data-v="registro" class="adm-only"><svg class="i"><use href="#i-clock"/></svg><span>Registro attività</span></a>
@@ -1259,8 +1260,38 @@ function pager(total,page,key){
   return `<div class="pager"><button class="btn sm" data-pg="${key}:${page-1}" ${page<=1?"disabled":""}>‹ Precedenti</button><span style="align-self:center" class="sub">Pagina ${page} di ${pages} · ${nf(total)} articoli</span><button class="btn sm" data-pg="${key}:${page+1}" ${page>=pages?"disabled":""}>Successivi ›</button></div>`;
 }
 
+
+/* ---------- kit stampa: file pronti per la tipografia (public/gestione/kit-stampa) ---------- */
+const KIT="/gestione/kit-stampa/";
+const KIT_FILE=[
+  ["Biglietti da visita","bv_gianluca-bernini","Gianluca Bernini","85 × 55 mm · fronte e retro"],
+  ["Biglietti da visita","bv_mario","Mario","85 × 55 mm · fronte e retro"],
+  ["Biglietti da visita","bv_francesco","Francesco","85 × 55 mm · fronte e retro"],
+  ["Biglietti da visita","bv_gianluigi","Gianluigi","85 × 55 mm · fronte e retro"],
+  ["Biglietti da visita","bv_negozio","Biglietto del negozio","85 × 55 mm · fronte e retro"],
+  ["Cancelleria","carta-intestata_A4","Carta intestata (tipografia)","A4 · con abbondanza 3 mm"],
+  ["Cancelleria","carta-intestata_A4_stampante-ufficio","Carta intestata (stampante)","A4 · da stampare in ufficio"],
+  ["Cancelleria","busta_DL_220x110","Busta DL","220 × 110 mm"],
+  ["Cancelleria","modulo-accettazione-riparazione_A4","Scheda di accettazione riparazione","A4 · con ricevuta da staccare"],
+  ["Pubblicità","volantino_A5_fronte-retro","Volantino assistenza","A5 · fronte e retro"],
+  ["Pubblicità","flyer_A4_noleggio","Flyer noleggio DEWALT","A4 · solo fronte"],
+  ["Pubblicità","brochure_A4_tre-ante","Brochure a tre ante","A4 aperto · piega a C"],
+  ["Pubblicità","catalogo_A4_12-pagine","Catalogo 2027","A4 · 12 pagine, senza prezzi"],
+];
+function vStampa(){
+  const gruppi=[...new Set(KIT_FILE.map(f=>f[0]))];
+  const card=([g,f,t,d])=>`<div class="panel" style="padding:0;overflow:hidden;display:flex;flex-direction:column">
+     <a href="${KIT+f}.pdf" target="_blank" rel="noopener" style="display:block;background:#2A2D33;aspect-ratio:4/3;overflow:hidden"><img src="${KIT}anteprime/${f}.jpg" alt="" loading="lazy" style="width:100%;height:100%;object-fit:contain"></a>
+     <div style="padding:10px 12px;display:flex;flex-direction:column;gap:4px;flex:1"><b>${esc(t)}</b><span class="sub">${esc(d)}</span>
+     <div style="display:flex;gap:6px;margin-top:auto;padding-top:8px"><a class="btn sm" href="${KIT+f}.pdf" target="_blank" rel="noopener">${ic("ext")}Apri</a><a class="btn sm" href="${KIT+f}.pdf" download>${ic("down")}Scarica</a></div></div></div>`;
+  return header("Kit stampa","Biglietti, carta intestata, volantini, brochure e catalogo pronti per la tipografia",`<a class="btn" href="${KIT}Kit_stampa_Semi_Store.zip" download>${ic("down")}Scarica tutto (ZIP)</a>`)+
+  `<div class="panel" style="margin-bottom:14px"><div class="sub" style="line-height:1.55">I PDF hanno i font incorporati e <b>3 mm di abbondanza</b> per lato (tranne carta intestata per stampante e scheda di accettazione, che sono A4 esatti). Alla tipografia chiedi la conversione in CMYK e una prova colore per il giallo.
+   Carta consigliata: biglietti 350 g opaco · volantini e flyer 170 g · brochure 170 g con cordonatura · catalogo copertina 250 g e interno 150 g, punto metallico. <a href="${KIT}LEGGIMI_tipografia.txt" target="_blank" rel="noopener">Istruzioni complete</a></div></div>`+
+  gruppi.map(g=>`<h3 style="margin:18px 0 10px">${esc(g)}</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px">${KIT_FILE.filter(f=>f[0]===g).map(card).join("")}</div>`).join("");
+}
+
 /* ---------- views ---------- */
-const VIEWS=["archivio","storico","prenotate","clienti","prezzi","compatibili","attrezzatura","noleggi","preventivi","tiktok","posta","consegne","utenti","registro","ordini","resi","sconti","canali","cruscotto","ricambi","lavorazioni","schede","richieste","magazzino","catalogo","verifiche","vault","garanzie","movimenti","impostazioni"];
+const VIEWS=["stampa","archivio","storico","prenotate","clienti","prezzi","compatibili","attrezzatura","noleggi","preventivi","tiktok","posta","consegne","utenti","registro","ordini","resi","sconti","canali","cruscotto","ricambi","lavorazioni","schede","richieste","magazzino","catalogo","verifiche","vault","garanzie","movimenti","impostazioni"];
 function render(){
   try{ sitoBarra(); }catch(e){ console.warn("barra",e); }
   const v = (location.hash.slice(1)||"cruscotto");
@@ -1288,7 +1319,7 @@ function render(){
   const ae=document.activeElement, aid=ae&&ae.id, pos=ae&&ae.selectionStart;
   const ro = !S.canWrite ? `<div class="banner">Stai vedendo l'archivio in sola lettura.</div>` : "";
   const nodb = S.db ? "" : S.dbErr ? `<div class="banner err">L'archivio condiviso non è raggiungibile. Controlla la connessione e ricarica la pagina.</div>` : `<div class="banner">Sto scaricando l'archivio… un momento.</div>`;
-  const fns={archivio:vArchivio,storico:vStorico,prenotate:vPrenotate,clienti:vClienti,prezzi:vPrezzi,compatibili:vCompatibili,attrezzatura:vAttrezzatura,noleggi:vNoleggi,preventivi:vPreventivi,tiktok:vTikTok,posta:vPosta,consegne:vConsegne,utenti:vUtenti,registro:vRegistro,ordini:vOrdini,resi:vResi,sconti:vSconti,canali:vCanali,cruscotto:vCruscotto,ricambi:vRicambi,lavorazioni:vLavorazioni,schede:vSchede,richieste:vRichieste,magazzino:vMagazzino,catalogo:vCatalogo,verifiche:vVerifiche,vault:vVault,garanzie:vGaranzie,movimenti:vMovimenti,impostazioni:vImpostazioni};
+  const fns={stampa:vStampa,archivio:vArchivio,storico:vStorico,prenotate:vPrenotate,clienti:vClienti,prezzi:vPrezzi,compatibili:vCompatibili,attrezzatura:vAttrezzatura,noleggi:vNoleggi,preventivi:vPreventivi,tiktok:vTikTok,posta:vPosta,consegne:vConsegne,utenti:vUtenti,registro:vRegistro,ordini:vOrdini,resi:vResi,sconti:vSconti,canali:vCanali,cruscotto:vCruscotto,ricambi:vRicambi,lavorazioni:vLavorazioni,schede:vSchede,richieste:vRichieste,magazzino:vMagazzino,catalogo:vCatalogo,verifiche:vVerifiche,vault:vVault,garanzie:vGaranzie,movimenti:vMovimenti,impostazioni:vImpostazioni};
   const html = nodb + ro + fns[S.view](st);
   const tieni = ae && aid && m.contains(ae) && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && S._vistaPrec===S.view;
   S._vistaPrec=S.view;
@@ -1318,7 +1349,7 @@ function patchTieni(m,html,vivo){
   }
   return true;
 }
-const VICON={archivio:"clipboard",storico:"clock","prenotate":"clock","clienti":"user","prezzi":"tag","compatibili":"plug","attrezzatura":"cart","noleggi":"clock","preventivi":"euro","tiktok":"store","posta":"send","consegne":"box","utenti":"user","registro":"clock","ordini":"cart","resi":"return","sconti":"tag","canali":"plug","cruscotto": "home", "ricambi": "search", "lavorazioni": "wrench", "schede": "folder", "richieste": "globe", "magazzino": "box", "catalogo": "store", "verifiche": "clipboard", "vault": "truck", "garanzie": "shield", "movimenti": "swap", "impostazioni": "cog"};
+const VICON={stampa:"folder",archivio:"clipboard",storico:"clock","prenotate":"clock","clienti":"user","prezzi":"tag","compatibili":"plug","attrezzatura":"cart","noleggi":"clock","preventivi":"euro","tiktok":"store","posta":"send","consegne":"box","utenti":"user","registro":"clock","ordini":"cart","resi":"return","sconti":"tag","canali":"plug","cruscotto": "home", "ricambi": "search", "lavorazioni": "wrench", "schede": "folder", "richieste": "globe", "magazzino": "box", "catalogo": "store", "verifiche": "clipboard", "vault": "truck", "garanzie": "shield", "movimenti": "swap", "impostazioni": "cog"};
 const ic=(n,c="i")=>`<svg class="${c}"><use href="#i-${n}"/></svg>`;
 function header(t,sub,actions=""){return `<div class="top"><div class="ttl"><span class="hic">${ic(VICON[S.view]||"home")}</span><div><h1>${t}</h1><p>${sub}</p></div></div><div class="sp"></div><div class="acts">${actions}</div></div>`}
 function emptyInv(){

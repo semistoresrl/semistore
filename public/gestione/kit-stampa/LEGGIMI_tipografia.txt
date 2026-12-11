@@ -1,0 +1,28 @@
+KIT STAMPA SEMI STORE – SE.M.I. S.R.L.
+
+Tutti i PDF hanno i font incorporati e 3 mm di abbondanza su ogni lato (senza crocini di taglio),
+tranne i due file "per stampante d'ufficio", che sono A4 esatti.
+
+FILE                                     FORMATO FINITO     NOTE
+bv_gianluca-bernini.pdf                  85 x 55 mm         fronte/retro (2 pagine)
+bv_mario.pdf                             85 x 55 mm         fronte/retro
+bv_francesco.pdf                         85 x 55 mm         fronte/retro
+bv_gianluigi.pdf                         85 x 55 mm         fronte/retro
+bv_negozio.pdf                           85 x 55 mm         fronte/retro, biglietto generico
+carta-intestata_A4.pdf                   210 x 297 mm       per la tipografia (con abbondanza)
+carta-intestata_A4_stampante-ufficio.pdf 210 x 297 mm       da usare come modello in Word / stampante
+busta_DL_220x110.pdf                     220 x 110 mm       busta DL senza finestra
+modulo-accettazione-riparazione_A4.pdf   210 x 297 mm       stampante d'ufficio, con ricevuta da staccare
+volantino_A5_fronte-retro.pdf            148 x 210 mm       fronte: assistenza; retro: servizi e contatti
+flyer_A4_noleggio.pdf                    210 x 297 mm       solo fronte, noleggio DEWALT
+brochure_A4_tre-ante.pdf                 297 x 210 mm       piega a C (portafoglio): ante 97/100/100 mm,
+                                                            pagina 1 = esterno, pagina 2 = interno
+catalogo_A4_12-pagine.pdf                210 x 297 mm       12 pagine, punto metallico
+
+Consigli di stampa
+- Biglietti: cartoncino 350 g opaco, eventualmente plastificazione opaca.
+- Volantino A5 e flyer A4: patinata opaca 170 g.
+- Brochure: patinata opaca 170 g, cordonatura per la piega.
+- Catalogo: copertina 250 g, interno 150 g, patinata opaca.
+- Colori di riferimento: giallo #F5B800 (circa Pantone 7549 C), nero #15171A.
+  I file sono in RGB: chiedere alla tipografia la conversione in CMYK FOGRA39.
