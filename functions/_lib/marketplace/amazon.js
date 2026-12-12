@@ -184,3 +184,16 @@ export async function creaScheda(c, sku, tipo, attributi, soloVerifica = false) 
   const q = new URLSearchParams({ marketplaceIds: IT, issueLocale: 'it_IT' }); if (soloVerifica) q.set('mode', 'VALIDATION_PREVIEW');
   return sp(c, 'PUT', `/listings/2021-08-01/items/${c.sellerId || VENDITORE}/${encodeURIComponent(sku)}?${q}`, { productType: tipo, requirements: 'LISTING', attributes: attributi });
 }
+
+// 12/12: catalogo Amazon (Catalog Items API) per trovare l'ASIN di un articolo e leggere marca e produttore della scheda
+export async function cercaCatalogo(c, { ean, parole, marca } = {}) {
+  const q = new URLSearchParams({ marketplaceIds: IT, includedData: 'summaries,identifiers', pageSize: '10', locale: 'it_IT' });
+  if (ean) { q.set('identifiers', String(ean)); q.set('identifiersType', 'EAN'); }
+  else { q.set('keywords', String(parole || '')); if (marca) q.set('brandNames', marca); }
+  const j = await sp(c, 'GET', `/catalog/2022-04-01/items?${q}`);
+  return (j.items || []).map((x) => { const s = (x.summaries || [])[0] || {}; return { asin: x.asin, nome: s.itemName, marca: s.brand, produttore: s.manufacturer, modello: s.modelNumber, tipo: (x.productTypes || [])[0]?.productType }; });
+}
+export async function voceCatalogo(c, asin) {
+  const q = new URLSearchParams({ marketplaceIds: IT, includedData: 'summaries,attributes,identifiers,productTypes,images', locale: 'it_IT' });
+  return sp(c, 'GET', `/catalog/2022-04-01/items/${encodeURIComponent(asin)}?${q}`);
+}
