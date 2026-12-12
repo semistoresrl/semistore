@@ -67,14 +67,24 @@ const TIPI = [
   [/cassa|speaker|altoparlante/i, ['Altoparlante Bluetooth', 'Bluetooth speaker']],
   [/soffiatore|blower/i, ['Soffiatore', 'Leaf blower']],
   [/disco|dischi/i, ['Disco da taglio', 'Cutting disc']],
-  [/cartongesso|drywall|rifilatore|fresatrice/i, ['Fresatrice rotativa per cartongesso', 'Rotary cut-out tool']],
+  [/cartongesso|drywall|rifilatore|fresatrice/i, ['Fresatrice rotativa per cartongesso', 'Rotary cut-out tool', 'Rifilatore per cartongesso a batteria', 'Drywall cut out tool', 'Rifilatore', 'Router']],
   [/lama|lame/i, ['Lama per sega', 'Saw blade']],
+  // 12/12: tipi che TikTok non riconosceva dal nome (livelle, cutter, spelafili)
+  [/livell/i, ['Livella a bolla', 'Spirit level']],
+  [/cutter|taglierin|coltell/i, ['Taglierino', 'Utility knife']],
+  [/sguainacavi|spelafili|spellafili|wire strip/i, ['Spelafili', 'Wire stripper']],
+  [/pinz|tronches/i, ['Pinza', 'Pliers']],
+  [/giravit|cacciavit/i, ['Set cacciaviti', 'Screwdriver set']],
+  [/chiav|bussol|cricchett/i, ['Set chiavi a bussola', 'Socket wrench set']],
+  [/metro|flessometro/i, ['Metro a nastro', 'Tape measure']],
 ];
+// ultima prova se il tipo non si riconosce o TikTok rifiuta anche i nomi del tipo
+const GENERICI = (testo) => (/18 ?v|54 ?v|batteria|brushless|xr\b|\d+ ?w\b|elettric|cordless/i.test(testo) ? ['Elettroutensile a batteria', 'Cordless power tool', 'Power tool'] : ['Utensile manuale', 'Hand tool', 'Attrezzo da lavoro']);
 async function categoriaPer(env, p, tit) {
   const senzaMisure = tit.replace(/\b(diam\.?\s*)?\d+([.,]\d+)?(\s*x\s*\d+([.,]\d+)?)+\s*(mm|cm|m)?\b/gi, ' ').replace(/\s+/g, ' ').trim();
   const testo = `${p.nome || ''} ${p.descrizione || ''}`;
   const iTipo = TIPI.findIndex(([re]) => re.test(testo)), tipo = iTipo >= 0 ? TIPI[iTipo][1] : [];
-  const prove = [...new Set([tit, senzaMisure, ...tipo.map((t) => `${p.marca || ''} ${t}`.trim()), ...tipo])].filter(Boolean);
+  const prove = [...new Set([tit, senzaMisure, ...tipo.map((t) => `${p.marca || ''} ${t}`.trim()), ...tipo, ...GENERICI(testo)])].filter(Boolean);
   const memo = iTipo >= 0 ? 'tt_categoria_tipo_' + iTipo : null; // categoria già trovata per un prodotto dello stesso tipo
   let errore;
   for (const t of prove) {
