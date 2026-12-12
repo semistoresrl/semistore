@@ -215,6 +215,11 @@ export async function collegaProdotti(env) {
       .bind(p.id, p.sku_id, g.r.slug).run();
     n++;
   }
+  // 12/12: due righe del magazzino collegate allo stesso prodotto TikTok (es. «articolo-u03240645» a 0 e la scheda del sito a 9)
+  // si rubano la giacenza a vicenda: resta collegata quella con più pezzi, l'altra si scollega.
+  await d.prepare(`UPDATE giacenze SET tt_product=NULL, tt_sku=NULL, tt_qty=NULL, tt_prezzo=NULL, tt_stato=NULL, tt_errore=NULL, tt_da_sync=0
+      WHERE tt_product IS NOT NULL AND EXISTS (SELECT 1 FROM giacenze g2 WHERE g2.tt_product=giacenze.tt_product AND g2.slug<>giacenze.slug
+        AND (COALESCE(g2.qty,0) > COALESCE(giacenze.qty,0) OR (COALESCE(g2.qty,0) = COALESCE(giacenze.qty,0) AND g2.slug < giacenze.slug)))`).run().catch(() => {});
   // 12/12: se la giacenza letta da TikTok è diversa da quella contata nell'app (resi, annulli, modifiche a mano in Seller Center)
   // rimetto l'articolo in coda: l'invio successivo riallinea TikTok al magazzino dell'app.
   await d.prepare(`UPDATE giacenze SET tt_qty=NULL, tt_da_sync=1 WHERE tt_product IS NOT NULL AND EXISTS (SELECT 1 FROM tt_prodotti p
