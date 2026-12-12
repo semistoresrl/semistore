@@ -2,7 +2,7 @@
 // Ordini e prodotti letti con l'Open API 202309 e salvati in D1. Degli ordini si tengono solo numero, date,
 // stato, importi, articoli e spedizione: niente nome, telefono o indirizzo del cliente (restano su TikTok).
 import { db, getImp, setImp } from './db.js';
-import { chiama } from './tiktok.js';
+import { chiama, magazzino } from './tiktok.js';
 import { ordineInApp } from './tiktok-app.js';
 
 const INIZIO = Math.floor(Date.UTC(2026, 6, 1) / 1000); // 01/07/2026: il primo ordine è del 13/07
@@ -17,16 +17,25 @@ export async function indiceGiacenze(d) {
   for (const r of righe) {
     if (r.tt_sku) perSku.set(String(r.tt_sku), r);
     if (r.tt_product) perProd.set(String(r.tt_product), r);
-    for (const c of [r.codice, r.modello]) { const k = normCod(c); if (k && !perCod.has(k)) perCod.set(k, r); }
+    for (const c of [r.codice, r.modello]) { const k = normCod(c); if (k && (!perCod.has(k) || (perCod.get(k).qty || 0) < (r.qty || 0))) perCod.set(k, r); } // a parità di codice vince la riga con giacenza
     perSlug.set(r.slug, r);
   }
-  return ({ skuId, prodId, sellerSku }) => {
+  // abbinamenti fatti a mano (impostazione tiktok_abbinamenti: { idProdottoTikTok: slug del magazzino })
+  let manuali = {};
+  try { const x = await d.prepare("SELECT v FROM impostazioni WHERE k='tiktok_abbinamenti'").first(); if (x) manuali = JSON.parse(x.v) || {}; } catch {}
+  return ({ skuId, prodId, sellerSku, titolo }) => {
     if (skuId && perSku.has(String(skuId))) return { r: perSku.get(String(skuId)), come: 'collegamento TikTok' };
     if (prodId && perProd.has(String(prodId))) return { r: perProd.get(String(prodId)), come: 'collegamento TikTok' };
+    if (prodId && manuali[prodId] && perSlug.has(manuali[prodId])) return { r: perSlug.get(manuali[prodId]), come: 'abbinato a mano' };
     for (const sku of String(sellerSku || '').split(',')) {
       const k = normCod(sku);
       if (k && perCod.has(k)) return { r: perCod.get(k), come: 'codice' };
       if (perSlug.has(sku.trim())) return { r: perSlug.get(sku.trim()), come: 'slug' };
+    }
+    // 12/12: prodotti caricati a mano senza SKU venditore: cerco il codice nel titolo (es. «… DT7275-QZ …», «… DCR009»)
+    for (const tok of String(titolo || '').toUpperCase().match(/\b[A-Z]{1,5}-?\d[A-Z0-9]{2,}(?:-[A-Z0-9]{1,3})?\b/g) || []) {
+      const k = normCod(tok);
+      if (k.length >= 5 && perCod.has(k)) return { r: perCod.get(k), come: 'codice nel titolo' };
     }
     return null;
   };
@@ -154,7 +163,7 @@ export async function riepilogo(env) {
     const v = venduti[p.id];
     const avvisi = [...p.problemi];
     if (!p.sku) avvisi.push('Manca lo SKU venditore (codice prodotto)');
-    const g = trova({ prodId: p.id, sellerSku: p.sku });
+    const g = trova({ prodId: p.id, sellerSku: p.sku, titolo: p.titolo });
 
     return { id: p.id, titolo: p.titolo, stato: p.stato, statoNome: NOMI_PROD[p.stato] || p.stato, sku: p.sku, scorte: p.scorte, prezzo: p.prezzo,
       venduti: v?.pezzi || 0, avvisi, magazzino: g ? { slug: g.r.slug, codice: g.r.codice, qty: g.r.qty, come: g.come } : null,
@@ -197,14 +206,30 @@ export async function ttProdottiLetti(d) { return (await d.prepare('SELECT COUNT
 export async function collegaProdotti(env) {
   const d = await tdb(env);
   const trova = await indiceGiacenze(d);
-  const l = (await d.prepare("SELECT id, sku, sku_id FROM tt_prodotti WHERE stato NOT IN ('DELETED') AND sku_id IS NOT NULL").all()).results;
+  const l = (await d.prepare("SELECT id, sku, sku_id, titolo FROM tt_prodotti WHERE stato NOT IN ('DELETED') AND sku_id IS NOT NULL").all()).results;
   let n = 0;
   for (const p of l) {
-    const g = trova({ prodId: p.id, sellerSku: p.sku });
+    const g = trova({ prodId: p.id, sellerSku: p.sku, titolo: p.titolo });
     if (!g || g.r.tt_product) continue;
     await d.prepare(`UPDATE giacenze SET tt_product=?, tt_sku=?, tt_esistente=1, tt_qty=NULL, tt_prezzo=NULL, tt_stato='in vendita', tt_errore=NULL, tt_da_sync=1 WHERE slug=? AND tt_product IS NULL`)
       .bind(p.id, p.sku_id, g.r.slug).run();
     n++;
+  }
+  // 12/12: prodotti TikTok che non esistono nel magazzino dell'app (abbinati a mano a "") → giacenza 0 su TikTok,
+  // così non si vende merce che non risulta contata.
+  let manuali = {};
+  try { const x = await d.prepare("SELECT v FROM impostazioni WHERE k='tiktok_abbinamenti'").first(); if (x) manuali = JSON.parse(x.v) || {}; } catch {}
+  const zero = Object.entries(manuali).filter(([, v]) => v === '').map(([k]) => k);
+  if (zero.length) {
+    const wh = await magazzino(env);
+    for (const id of zero) {
+      const p = await d.prepare('SELECT sku_id, scorte FROM tt_prodotti WHERE id=?').bind(id).first();
+      if (!p?.sku_id || !(p.scorte > 0)) continue;
+      try {
+        await chiama(env, 'POST', `/product/202309/products/${id}/inventory/update`, { body: { skus: [{ id: p.sku_id, inventory: [{ warehouse_id: wh, quantity: 0 }] }] } });
+        await d.prepare('UPDATE tt_prodotti SET scorte=0 WHERE id=?').bind(id).run();
+      } catch {}
+    }
   }
   return n;
 }

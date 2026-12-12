@@ -71,7 +71,6 @@ const TIPI = [
   [/lama|lame/i, ['Lama per sega', 'Saw blade']],
   // 12/12: tipi che TikTok non riconosceva dal nome (livelle, cutter, spelafili)
   [/livell/i, ['Livella a bolla', 'Spirit level']],
-  [/cutter|taglierin|coltell/i, ['Taglierino', 'Utility knife']],
   [/sguainacavi|spelafili|spellafili|wire strip/i, ['Spelafili', 'Wire stripper']],
   [/pinz|tronches/i, ['Pinza', 'Pliers']],
   [/giravit|cacciavit/i, ['Set cacciaviti', 'Screwdriver set']],
@@ -158,6 +157,9 @@ async function crea(env, riga, origin) {
   const p = scheda(riga);
   if (!p.nome) throw new Error('Prodotto senza nome: invia nome e marca dall\'app');
   if (!prezzoTikTok(env, riga.prezzo ?? p.prezzo)) throw new Error('Prodotto senza prezzo: mettilo nell\'app (solo amministratore) e reinvia');
+  // 12/12: TikTok Shop vieta coltelli, cutter e lame da taglio a mano (prodotti già rifiutati come «Prohibited Product»)
+  if (/\b(cutter|coltell\w*|taglierin\w*|lama da taglio|lame da taglio|multitool|multiuso)\b/i.test(`${p.nome || ''} ${p.categoria || ''}`) && !/sega|troncatric|smerigliatric|disco|dischi/i.test(p.nome || ''))
+    throw new Error('Non vendibile su TikTok: coltelli, cutter e lame da taglio sono prodotti vietati');
   const immagini = foto(p, origin);
   if (!immagini.length) throw new Error('Prodotto senza foto: TikTok ne richiede almeno una');
   const tit = titolo(p);
