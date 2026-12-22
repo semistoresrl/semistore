@@ -1745,6 +1745,7 @@ function vVault(){
       <td class="num">${eur(r.qty*(r.prezzo||0))}</td><td class="edit-only"><button class="btn sm ghost danger" data-vrm="${i}">×</button></td></tr>`).join("")}</tbody></table>
     <div class="toolbar" style="margin-top:12px">
       <button class="btn pri" data-v-act="copy">⧉ Copia per il portale DEWALT</button>
+      <button class="btn" data-v-act="tcx" title="File Excel nel formato «Ordini da importare» del portale DEWALT (Codice , Quantità Note)">⇩ File per «Ordini da importare»</button>
       <a class="btn" href="${VT_CARRELLO}" target="_blank" rel="noopener">Apri carrello ↗</a>
       <button class="btn" data-v-act="danea" ${S.dl?"":"disabled"}>⇩ File per Danea</button>
       <span style="flex:1"></span><button class="btn danger edit-only" data-v-act="del">🗑 Elimina foglio</button><button class="btn dark edit-only" data-v-act="sent">✓ Segna come inviato</button></div>
@@ -1776,6 +1777,14 @@ function bindVault(){
     import:()=>openImportVault(),
     low:()=>{ const l=allItems().filter(r=>r.tipo==="ricambio"&&isLow(r)).map(r=>({codice:r.codice,descr:r.descr,qty:Math.max(1,(Number(r.scortaMin)||0)*2-(Number(r.giacenza)||0)),prezzo:Number(r.costo)||0})); addToFoglio(l,null); },
     copy:()=>copyText(fastEntry(f.righe),"Righe copiate: incollale in Caricamento ordine",$("#vCopyBox")),
+    // tracciato "Ordini da importare" del portale DEWALT (esempio ricevuto da SBD il 22/12/2026): Codice | , | Quantità | Note (facoltativo)
+    tcx:async()=>{ const rr=(f.righe||[]).filter(r=>r.codice&&Number(r.qty)>0); if(!rr.length){ toast("Il foglio è vuoto"); return; }
+      const aoa=[["Codice",",","Quantità","Note FACOLTATIVO"],...rr.map(r=>[String(r.codice).trim(),",",Number(r.qty),(r.schede||[]).join(" ").slice(0,40)])];
+      const ws=XLSX.utils.aoa_to_sheet(aoa); ws["!cols"]=[{wch:18},{wch:3},{wch:10},{wch:30}]; const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,"Ordine");
+      const out=XLSX.write(wb,{bookType:"xlsx",type:"array"}), nome=`Ordine-ricambi-portale-DEWALT-${String(f.rif||rifFoglio()).replace(/[^\w-]+/g,"-")}.xlsx`.replace(/-+/g,"-");
+      if(S.dl) await S.dl.save({filename:nome,data:new Blob([out],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})});
+      else { const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([out])); a.download=nome; a.click(); }
+      toast("Scaricato "+nome+": caricalo sul portale in «Ordini da importare»"); },
     danea:()=>{ const rows=[["Cod.","Prodotto","Q.tà","Prezzo unit.","Schede"],...f.righe.map(r=>[r.codice,r.descr,r.qty,String(r.prezzo||"").replace(".",","),(r.schede||[]).join(" ")])];
       saveFile(`foglio-ricambi-${new Date().toISOString().slice(0,10)}.csv`,"﻿"+rows.map(r=>r.map(csvCell).join(";")).join("\r\n")); },
     sent:()=>openInviato(f),
