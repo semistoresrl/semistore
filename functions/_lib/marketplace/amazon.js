@@ -180,9 +180,9 @@ export async function schemaTipo(c, tipo) {
   const s = await chiamaJson(j.schema.link.resource, {}, 'Amazon schema');
   return { obbligatori: s.required || [], proprieta: Object.keys(s.properties || {}) };
 }
-export async function creaScheda(c, sku, tipo, attributi, soloVerifica = false) {
+export async function creaScheda(c, sku, tipo, attributi, soloVerifica = false, requisiti = 'LISTING') {
   const q = new URLSearchParams({ marketplaceIds: IT, issueLocale: 'it_IT' }); if (soloVerifica) q.set('mode', 'VALIDATION_PREVIEW');
-  return sp(c, 'PUT', `/listings/2021-08-01/items/${c.sellerId || VENDITORE}/${encodeURIComponent(sku)}?${q}`, { productType: tipo, requirements: 'LISTING', attributes: attributi });
+  return sp(c, 'PUT', `/listings/2021-08-01/items/${c.sellerId || VENDITORE}/${encodeURIComponent(sku)}?${q}`, { productType: tipo, requirements: requisiti === 'LISTING_OFFER_ONLY' ? 'LISTING_OFFER_ONLY' : 'LISTING', attributes: attributi });
 }
 
 // 12/12: catalogo Amazon (Catalog Items API) per trovare l'ASIN di un articolo e leggere marca e produttore della scheda
