@@ -74,6 +74,20 @@ export async function onRequestPost({ request, env }) {
     return json({ biglietto: `${ts}.${n}.${await firma(segreto, ts + '.' + n + '.' + k)}.${k}` });
   }
 
+  // Codice sconto regalato dal negozio (solo amministratore dell'app): stesso 10% una volta sola, legato all'email del cliente, 60 giorni
+  if (b.fase === 'regalo') {
+    const { autorizzato } = await import('../_lib/gestione.js');
+    const u = await autorizzato(request, env);
+    if (!u || u.ruolo !== 'admin') return json({ error: "solo per l'amministratore" }, 403);
+    const email = normEmail(b.email);
+    if (!EMAIL_OK.test(email) || email.length > 120) return json({ error: 'email non valida' }, 400);
+    const gg = 60, codice = nuovoCodice(), ora = new Date().toISOString(), scade = new Date(Date.now() + gg * 86400e3).toISOString();
+    await env.RICHIESTE.put('premio:' + codice, JSON.stringify({ creato: ora, scade, email, regalo: u.nome || u.email || 'admin' }), { expirationTtl: gg * 86400 });
+    let riscatta = `${origin}/carrello/?codice=${codice}`;
+    if (env.DB) try { riscatta = await linkAccesso(env, origin, email, `/carrello/?codice=${codice}`, { riusabileGg: gg }); } catch (e) { console.error('link', e); }
+    return json({ codice, sconto: SCONTO, scade, riscatta });
+  }
+
   if (b.fase === 'fine') {
     const email = normEmail(b.email);
     if (!EMAIL_OK.test(email) || email.length > 120) return json({ error: 'Inserisci un indirizzo email valido.' }, 400);
